@@ -28,9 +28,9 @@ Not read yet, and therefore not used as a basis for any row below: the Zoho repo
 | Cash flow view with a projected ending balance | Zoho (cash flow forecasting), Vyapar (cash and bank), Qoyod | **Built** (23 Dec) | The owner's first question is "will I make payroll". We already hold every future instalment, so a four-week projection costs us no new data. |
 | Margin by product and by customer | Vyapar (bill, party and item wise profit), Tally (cost centres) | **Built** (23 Dec) | We store cost at the moment of sale, so this is arithmetic we already have and never show. |
 | Which customers quietly cost money | none as a named report; Vyapar's party-wise profit is the nearest | **Built** (23 Dec) | A credit shop's real risk is the customer who pays late, returns goods and still looks like revenue. Nobody sells this well, which makes it a reason to switch to us. |
-| Supplier price history | Tally (price levels), not as history in any of the five | **Build** | We already record every purchase line, so the last price paid per product per supplier is a query, and it is what a trader argues about. |
-| Targets and progress against them | Daftra (sales targets and commissions), Vyapar (dashboard targets) | **Build** | One number per month, shown against what has been invoiced and collected. Cheap, and it is what the owner is judged on. |
-| Alerts when a customer or a supplier crosses a line | Zoho (credit limit warnings), Daftra | **Build** | We block a sale over the limit but never tell the owner it happened. An alert centre is the missing half. |
+| Supplier price history | Tally (price levels), not as history in any of the five | **Built** (23 Dec) | We already record every purchase line, so the last price paid per product per supplier is a query, and it is what a trader argues about. |
+| Targets and progress against them | Daftra (sales targets and commissions), Vyapar (dashboard targets) | **Built** (23 Dec) | One number per month, shown against what has been invoiced and collected. Cheap, and it is what the owner is judged on. |
+| Alerts when a customer or a supplier crosses a line | Zoho (credit limit warnings), Daftra | **Built** (23 Dec) | We block a sale over the limit but never tell the owner it happened. An alert centre is the missing half. |
 | A weekly report the owner reads instead of the invoice list | Zoho (scheduled reports), others by email | **Built** (23 Dec) | It is the single thing he asked for by name. Ours prints and exports, so it works with no mail server. |
 | Custom report builder with saved filters | Zoho | **Leave out** | Weeks of work for a feature used by accountants, and our staff query library plus CSV export already answers the same question for a shop this size. |
 | AI inbox that reads supplier bills and receipts (OCR) | Wafeq | **Leave out** | Needs a paid OCR or model service and a card on file. Against the free-only rule. |
@@ -76,7 +76,14 @@ Not read yet, and therefore not used as a basis for any row below: the Zoho repo
 
 ## What this audit changes
 
-Progress: cash flow (nine tests), the weekly report (four), margin by product and by customer (five) and the loss-making customer view (three) are built. The page shows the opening balance, each
+Progress: all seven management rows are built and tested.
+- cash flow, nine tests
+- weekly owner report, four tests
+- margin by product and by customer, five tests
+- customers who eat the profit, three tests
+- supplier price history, three tests
+- targets and pace, six tests
+- the alert centre, five tests The page shows the opening balance, each
 week's expected inflow and payables, the projected closing, and then the arithmetic behind it: every
 instalment counted, every instalment left out with its reason (more than 30 days late, or a customer
 whose paid-on-time rate is under 60% over at least two settled instalments), the money that falls

@@ -371,6 +371,18 @@ CREATE TABLE IF NOT EXISTS recurring_items (
 );
 CREATE INDEX IF NOT EXISTS recurring_items_parent ON recurring_items(recurring_id);
 
+-- One row per month: what the owner said he wanted to sell and to collect.
+CREATE TABLE IF NOT EXISTS targets (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id       INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  period            TEXT NOT NULL,
+  sales_target      REAL NOT NULL DEFAULT 0,
+  collection_target REAL NOT NULL DEFAULT 0,
+  note              TEXT NOT NULL DEFAULT '',
+  created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (business_id, period)
+);
+
 ALTER TABLE stock_moves ADD COLUMN warehouse_id INTEGER;
 ALTER TABLE products ADD COLUMN barcode TEXT NOT NULL DEFAULT '';
 

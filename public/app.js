@@ -43,12 +43,12 @@
 
   const NAV = [['#/', 'dashboard'], ['#/sales', 'sales'], ['#/customers', 'customers'], ['#/products', 'products'],
     ['#/quotes', 'quotes'], ['#/recurring', 'recurring'], ['#/credits', 'creditNotes'],
-    ['#/suppliers', 'suppliers'], ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'], ['#/customers-value', 'customersValue'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'], ['#/latefees', 'lateFees'], ['#/library', 'library'],
+    ['#/suppliers', 'suppliers'], ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'], ['#/customers-value', 'customersValue'], ['#/supplier-prices', 'supplierPrices'], ['#/targets', 'targets'], ['#/alerts', 'alerts'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'], ['#/latefees', 'lateFees'], ['#/library', 'library'],
     ['#/diagram', 'diagram'], ['#/settings', 'settings']];
   const NAV_SHORTCUTS = ['dashboard', 'sales', 'customers', 'products', 'payments'];
   const NAV_GROUPS = [
     { key: 'shopTools', items: ['quotes', 'recurring', 'creditNotes', 'suppliers', 'reminders'] },
-    { key: 'reportsAdmin', items: ['cashflow', 'weekly', 'margin', 'customersValue', 'reports', 'books', 'lateFees', 'library', 'diagram', 'settings'] },
+    { key: 'reportsAdmin', items: ['cashflow', 'weekly', 'margin', 'customersValue', 'supplierPrices', 'targets', 'alerts', 'reports', 'books', 'lateFees', 'library', 'diagram', 'settings'] },
   ];
   const isCurrentNav = (href) => {
     const current = (location.hash || '#/').split('?')[0];
@@ -1080,6 +1080,111 @@
       </div>`;
   }
 
+  async function supplierPricesView() {
+    const d = await api('GET', '/api/reports/supplier-prices');
+    const kpi = (label, value, tone) => `<div class="kpi${tone ? ' ' + tone : ''}"><b>${value}</b><span>${label}</span></div>`;
+    const arrow = (v) => (v === null ? '—' : `<span class="risk ${v > 0 ? 'r2' : v < 0 ? 'r0' : 'r1'}">${v > 0 ? '+' : ''}${v}%</span>`);
+    return `<h1>${t('supplierPrices')}</h1>
+      <p class="lede">${t('supplierPricesNote')}</p>
+      <div class="kpis small">
+        ${kpi(t('productsTracked'), d.totals.products)}
+        ${kpi(t('severalSuppliers'), d.totals.withSeveralSuppliers)}
+        ${kpi(t('pricesRising'), d.totals.rising, d.totals.rising ? 'warn' : '')}
+        ${kpi(t('pricesFalling'), d.totals.falling, d.totals.falling ? 'good' : '')}
+      </div>
+      ${d.products.map((p) => `<div class="card"><h2>${esc(p.nameAr || p.name)} <span class="note-inline">${esc(p.sku)}</span></h2>
+        <p class="note">${t('lastPaid')} ${money(p.lastPaid || 0)} ${p.lastSupplier ? '· ' + esc(p.lastSupplier) : ''} · ${t('changeVsBefore')} ${arrow(p.changePct)}${p.spread > 0 ? ` · ${t('spread')} ${money(p.spread)}` : ''}</p>
+        ${table([
+          { label: t('col_supplier'), get: (r) => r.name },
+          { label: t('lastPrice'), get: (r) => money(r.lastPrice) },
+          { label: t('previousPrice'), get: (r) => (r.previousPrice === null ? '—' : money(r.previousPrice)) },
+          { label: t('change'), html: (r) => arrow(r.changePct) },
+          { label: t('lastBought'), get: (r) => r.lastDate },
+          { label: t('purchasesCount'), get: (r) => r.times },
+          { label: t('lowest'), get: (r) => money(r.minPrice) },
+          { label: t('highest'), get: (r) => money(r.maxPrice) },
+        ], p.suppliers)}
+      </div>`).join('')}`;
+  }
+
+  async function targetsView() {
+    const d = await api('GET', '/api/targets?months=6');
+    const m = d.month;
+    const kpi = (label, value, tone) => `<div class="kpi${tone ? ' ' + tone : ''}"><b>${value}</b><span>${label}</span></div>`;
+    const progress = (done, goal) => {
+      const pct = goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0;
+      return `<p class="note">\u2066${money(done)} / ${money(goal)} — ${pct}%\u2069</p>`;
+    };
+    return `<h1>${t('targets')}</h1>
+      <p class="lede">${t('targetsNote')} ${m.period} · ${t('daysLeft')} ${m.daysLeft}</p>
+      <div class="kpis small">
+        ${kpi(t('salesTarget'), money(m.salesTarget))}
+        ${kpi(t('achieved'), money(m.invoiced), m.onTrack === false ? 'warn' : 'good')}
+        ${kpi(t('ofTarget'), m.salesPct === null ? '—' : `${m.salesPct}%`)}
+        ${kpi(t('projected'), money(m.salesProjection), m.salesProjection < m.salesTarget && m.salesTarget > 0 ? 'warn' : '')}
+        ${kpi(t('perDayNeeded'), money(m.salesPerDayNeeded))}
+      </div>
+      <div class="card"><h2>${t('salesTarget')}</h2>
+        ${progress(m.invoiced, m.salesTarget)}
+        <p class="note">${t('shouldBeByToday')} ${money(m.expectedToDate)} · ${t('perDayNeeded')} ${money(m.salesPerDayNeeded)}</p>
+        <h2>${t('collectionTarget')}</h2>
+        ${progress(m.collected, m.collectionTarget)}
+        <p class="note">${t('perDayNeeded')} ${money(m.collectionPerDayNeeded)}</p>
+      </div>
+      <div class="row no-print"><button class="primary" id="set-target">${t('setTarget')}</button></div>
+      <div id="form-slot"></div>
+      <div class="card"><h2>${t('targetHistory')}</h2>
+        ${table([
+          { label: t('month'), get: (r) => r.period },
+          { label: t('salesTarget'), get: (r) => (r.salesTarget ? money(r.salesTarget) : '—') },
+          { label: t('invoicedThisWeek'), get: (r) => money(r.invoiced) },
+          { label: t('ofTarget'), get: (r) => (r.salesPct === null ? '—' : `\u2066${r.salesPct}%\u2069`) },
+          { label: t('collected'), get: (r) => money(r.collected) },
+          { label: t('collectionTarget'), get: (r) => (r.collectionTarget ? money(r.collectionTarget) : '—') },
+        ], d.history)}
+      </div>`;
+  }
+
+  async function alertsView() {
+    const d = await api('GET', '/api/alerts');
+    const kpi = (label, value, tone) => `<div class="kpi${tone ? ' ' + tone : ''}"><b>${value}</b><span>${label}</span></div>`;
+    // Each alert says what happened and what it costs, in the reader's language, from its code.
+    const sentence = (a) => {
+      const m = (v) => money(v);
+      switch (a.code) {
+        case 'over_limit': return `${a.subject} — ${t('al_over_limit')} ${m(a.amount)} (${m(a.balance)} / ${m(a.limit)})`;
+        case 'near_limit': return `${a.subject} — ${t('al_near_limit')} ${m(a.amount)}`;
+        case 'overdue_30': return `${a.subject} — ${m(a.amount)} ${t('al_overdue')} ${a.days} ${t('days')}`;
+        case 'overdue_7': return `${a.subject} — ${m(a.amount)} ${t('al_overdue')} ${a.days} ${t('days')}`;
+        case 'out_of_stock': return `${a.subject} — ${t('al_out_of_stock')}`;
+        case 'low_stock': return `${a.subject} — ${t('al_low_stock')} ${a.amount} / ${a.limit}`;
+        case 'recurring_due': return `${a.subject} — ${t('al_recurring_due')} (${a.count})`;
+        case 'supplier_due': return `${a.subject} — ${m(a.amount)} ${t('al_supplier_due')} ${a.days} ${t('days')}`;
+        case 'target_behind': return `${a.subject} — ${t('al_target_behind')} ${m(a.amount)}`;
+        default: return `${a.subject} — ${a.code}`;
+      }
+    };
+    const section = (severity, title) => {
+      const rows = d.alerts.filter((a) => a.severity === severity);
+      return `<div class="card"><h2>${title} <span class="note-inline">${rows.length}</span></h2>
+        ${rows.length ? table([
+          { label: t('alert'), get: (a) => sentence(a) },
+          { label: '', html: (a) => `<a class="ghost" href="${esc(a.href)}">${t('open')}</a>` },
+        ], rows) : `<p class="empty">${t('nothingHere')}</p>`}
+      </div>`;
+    };
+    return `<h1>${t('alerts')}</h1>
+      <p class="lede">${t('alertsNote')} ${d.today}</p>
+      <div class="kpis small">
+        ${kpi(t('severityHigh'), d.counts.high, d.counts.high ? 'warn' : 'good')}
+        ${kpi(t('severityMedium'), d.counts.medium)}
+        ${kpi(t('severityLow'), d.counts.low)}
+      </div>
+      ${section('high', t('severityHigh'))}
+      ${section('medium', t('severityMedium'))}
+      ${section('low', t('severityLow'))}`;
+  }
+
   // ---------- router ----------
   async function render() {
     applyLang();
@@ -1119,6 +1224,9 @@
       else if (parts[0] === 'books') content = await booksView(params);
       else if (parts[0] === 'latefees') content = await lateFeesView();
       else if (parts[0] === 'library') content = await libraryView();
+      else if (parts[0] === 'supplier-prices') content = await supplierPricesView();
+      else if (parts[0] === 'targets') content = await targetsView();
+      else if (parts[0] === 'alerts') content = await alertsView();
       else if (parts[0] === 'settings') content = await settingsView();
       else if (parts[0] === 'diagram') content = diagramView();
       else content = await dashboardView();
@@ -1204,6 +1312,24 @@
     const search = document.getElementById('search');
     if (search) search.oninput = () => { clearTimeout(search._t); search._t = setTimeout(() => { location.hash = `#/customers?q=${encodeURIComponent(search.value)}`; }, 250); };
 
+    const st = document.getElementById('set-target');
+    if (st) st.onclick = async () => {
+      const cur = await api('GET', '/api/targets');
+      const m = cur.month;
+      formSlot(`<form class="card" id="target-form"><h2>${t('setTarget')} ${m.period}</h2>
+        <label>${t('salesTarget')}<input name="salesTarget" type="number" min="0" step="100" value="${m.salesTarget}"></label>
+        <label>${t('collectionTarget')}<input name="collectionTarget" type="number" min="0" step="100" value="${m.collectionTarget}"></label>
+        <button class="primary" type="submit">${t('save')}</button></form>`);
+      const f = document.getElementById('target-form');
+      f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(f);
+        try {
+          await api('POST', '/api/targets', { period: m.period, salesTarget: Number(fd.get('salesTarget') || 0), collectionTarget: Number(fd.get('collectionTarget') || 0) });
+          toast(t('save')); render();
+        } catch (e) { toast((e.payload && e.payload.code) || e.message, 'err'); }
+      };
+    };
     const nq = document.getElementById('new-quote');
     if (nq) nq.onclick = async () => {
       const { form, lines } = await lineForm({

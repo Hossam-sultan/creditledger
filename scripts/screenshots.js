@@ -95,6 +95,18 @@ const PORT = Number(process.env.SHOT_PORT || 3111);
   await page.waitForSelector('table');
   await shot('16-reminders');
 
+  await page.goto(`${base}/#/alerts`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.card');
+  await shot('27-alerts');
+
+  await page.goto(`${base}/#/targets`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('table');
+  await shot('26-targets');
+
+  await page.goto(`${base}/#/supplier-prices`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('table');
+  await shot('25-supplier-prices');
+
   await page.goto(`${base}/#/customers-value?days=3650`, { waitUntil: 'networkidle' });
   await page.waitForSelector('table');
   await shot('24-customers-value');
