@@ -45,6 +45,16 @@
     ['#/quotes', 'quotes'], ['#/recurring', 'recurring'], ['#/credits', 'creditNotes'],
     ['#/suppliers', 'suppliers'], ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'], ['#/customers-value', 'customersValue'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'], ['#/latefees', 'lateFees'], ['#/library', 'library'],
     ['#/diagram', 'diagram'], ['#/settings', 'settings']];
+  const NAV_SHORTCUTS = ['dashboard', 'sales', 'customers', 'products', 'payments'];
+  const NAV_GROUPS = [
+    { key: 'shopTools', items: ['quotes', 'recurring', 'creditNotes', 'suppliers', 'reminders'] },
+    { key: 'reportsAdmin', items: ['cashflow', 'weekly', 'margin', 'customersValue', 'reports', 'books', 'lateFees', 'library', 'diagram', 'settings'] },
+  ];
+  const isCurrentNav = (href) => {
+    const current = (location.hash || '#/').split('?')[0];
+    return href === '#/' ? current === '#/' : current === href || current.startsWith(`${href}/`);
+  };
+  const navLink = ([href, key], extraClass = '') => `<a class="nav-link ${extraClass}" href="${href}"${isCurrentNav(href) ? ' aria-current="page"' : ''}>${t(key)}</a>`;
 
   function shell(content) {
     // A customer or a supplier sees only their own portal, never the shop's navigation.
@@ -54,11 +64,31 @@
       <span>${state.lang === 'ar' ? 'نسخة تجريبية للعرض — البيانات عيّنة، والمحاولات للتعديل مرفوضة' : 'Read-only demo — this is sample data and every edit is refused'}</span>
     </div>` : '';
     const nav = isCustomer ? [] : NAV;
+    const shortcuts = nav.filter(([, key]) => NAV_SHORTCUTS.includes(key));
+    const groupedNav = NAV_GROUPS.map((group) => {
+      const items = group.items.map((key) => nav.find(([, itemKey]) => itemKey === key)).filter(Boolean);
+      const active = items.some(([href]) => isCurrentNav(href));
+      return `<details class="nav-group"${active ? ' open' : ''}><summary class="nav-group-trigger" aria-label="${t(group.key)}">${t(group.key)}<span aria-hidden="true">⌄</span></summary><div class="nav-group-menu">${items.map((item) => navLink(item)).join('')}</div></details>`;
+    }).join('');
+    const desktopNav = isCustomer ? '' : `<nav class="desktop-nav" aria-label="${state.lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}">
+      ${shortcuts.map((item) => navLink(item, 'shortcut')).join('')}${groupedNav}
+    </nav>`;
+    const drawer = isCustomer ? '' : `<button class="mobile-menu-button" id="nav-open" type="button" aria-expanded="false" aria-controls="mobile-nav">☰ <span>${t('menu')}</span></button>
+      <div class="drawer-backdrop" id="nav-backdrop" hidden></div>
+      <aside class="mobile-drawer" id="mobile-nav" aria-label="${state.lang === 'ar' ? 'قائمة التنقل' : 'Navigation menu'}" hidden>
+        <div class="drawer-head"><strong>${t('menu')}</strong><button class="ghost" id="nav-close" type="button">${t('close')}</button></div>
+        <section class="drawer-section"><h2>${t('frequent')}</h2><div class="drawer-shortcuts">${shortcuts.map((item) => navLink(item, 'shortcut')).join('')}</div></section>
+        ${NAV_GROUPS.map((group) => {
+          const items = group.items.map((key) => nav.find(([, itemKey]) => itemKey === key)).filter(Boolean);
+          return `<details class="drawer-group" open><summary>${t(group.key)}</summary><div class="drawer-links">${items.map((item) => navLink(item)).join('')}</div></details>`;
+        }).join('')}
+      </aside>`;
     return `
-      <header class="top"><div class="wrap">
+      <header class="top"><div class="wrap header-row">
         <a class="logo" href="#/">Credit<span>Ledger</span></a>
-        <nav>${nav.map(([href, key]) => `<a href="${href}">${t(key)}</a>`).join('')}</nav>
+        ${desktopNav}
         <div class="me">
+          ${drawer}
           <button class="ghost" id="lang">${state.lang === 'ar' ? 'EN' : 'عربي'}</button>
           <span>${esc(state.user ? state.user.name : '')}</span>
           ${state.user ? '<button class="ghost" id="logout">' + t('logout') + '</button>' : ''}
@@ -1139,6 +1169,26 @@
   function formSlot(html) { document.getElementById('form-slot').innerHTML = html; }
 
   function wire() {
+    const navOpen = document.getElementById('nav-open');
+    const mobileNav = document.getElementById('mobile-nav');
+    const navBackdrop = document.getElementById('nav-backdrop');
+    const navClose = document.getElementById('nav-close');
+    if (navOpen && mobileNav && navBackdrop) {
+      const setNavOpen = (open) => {
+        mobileNav.hidden = !open;
+        navBackdrop.hidden = !open;
+        navOpen.setAttribute('aria-expanded', String(open));
+        if (open) navClose?.focus();
+        else navOpen.focus();
+      };
+      navOpen.onclick = () => setNavOpen(true);
+      navClose.onclick = () => setNavOpen(false);
+      navBackdrop.onclick = () => setNavOpen(false);
+      mobileNav.querySelectorAll('a').forEach((link) => { link.onclick = () => setNavOpen(false); });
+      document.onkeydown = (ev) => { if (ev.key === 'Escape' && !mobileNav.hidden) setNavOpen(false); };
+    } else {
+      document.onkeydown = null;
+    }
     const langBtn = document.getElementById('lang');
     if (langBtn) langBtn.onclick = async () => { state.lang = state.lang === 'ar' ? 'en' : 'ar'; if (state.user) await api('PATCH', '/api/auth/me', { lang: state.lang }).catch(() => {}); render(); };
     const lang2 = document.getElementById('lang2');

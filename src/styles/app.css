@@ -42,12 +42,33 @@
 @layer components {
   .wrap { @apply mx-auto max-w-[1120px] px-[22px]; }
   header.top { @apply bg-card border-b border-line sticky top-0 z-10; }
-  header.top .wrap { @apply flex items-center gap-[18px] flex-wrap py-2 min-h-[62px]; }
-  .logo { @apply font-bold tracking-[-0.02em] text-lg text-teal; }
+  header.top .wrap { @apply flex items-center gap-[18px] py-2 min-h-[62px]; }
+  .header-row { @apply flex-nowrap; }
+  .logo { @apply shrink-0 font-bold tracking-[-0.02em] text-lg text-teal; }
   .logo span { @apply text-ink; }
-  nav { @apply flex gap-3.5 flex-wrap text-sm text-muted; }
-  nav a:hover { @apply text-teal; }
-  .me { @apply ms-auto flex items-center gap-2.5 text-[13px] text-muted; }
+  .desktop-nav { @apply flex flex-1 items-center justify-center gap-1 text-[13px] text-muted; }
+  .desktop-nav .nav-link { @apply whitespace-nowrap rounded-lg px-2 py-2; }
+  .nav-link:hover, .nav-link:focus-visible { @apply text-teal bg-teal-soft outline-none; }
+  .nav-link[aria-current="page"] { @apply text-teal font-semibold; }
+  .nav-group { @apply relative shrink-0; }
+  .nav-group-trigger { @apply flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] text-teal bg-teal-soft list-none; }
+  .nav-group-trigger::-webkit-details-marker { display: none; }
+  .nav-group-trigger span { @apply text-[11px]; }
+  .nav-group-menu { @apply absolute end-0 top-full z-20 mt-2 min-w-[210px] rounded-xl border border-line bg-card p-2 shadow-xl; }
+  .nav-group-menu .nav-link { @apply block px-3 py-2; }
+  .me { @apply ms-auto flex shrink-0 items-center gap-2.5 text-[13px] text-muted; }
+  .mobile-menu-button { display: none; }
+  .drawer-backdrop[hidden], .mobile-drawer[hidden] { display: none; }
+  .drawer-backdrop { position: fixed; inset: 0; z-index: 29; background: rgb(15 27 26 / 42%); }
+  .mobile-drawer { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 30; width: min(88vw, 380px); overflow-y: auto; background: #fff; box-shadow: 0 12px 38px rgb(15 27 26 / 20%); padding: 16px; }
+  .drawer-head { @apply flex items-center justify-between border-b border-line pb-3; }
+  .drawer-section h2 { @apply text-[13px] text-muted mt-4 mb-2; }
+  .drawer-shortcuts { @apply grid gap-1; }
+  .drawer-shortcuts .nav-link, .drawer-links .nav-link { @apply block rounded-lg px-3 py-2 text-sm; }
+  .drawer-group { @apply border-b border-line py-2; }
+  .drawer-group summary { @apply list-none font-semibold text-teal py-1; }
+  .drawer-group summary::-webkit-details-marker { display: none; }
+  .drawer-links { @apply grid gap-0.5 pt-1; }
   .lede { @apply text-muted mb-[18px]; }
   .card { @apply bg-card border border-line rounded-2xl px-5 py-[18px] mb-4; }
   .kpis { @apply grid gap-2.5 my-4 grid-cols-[repeat(auto-fit,minmax(158px,1fr))]; }
@@ -106,6 +127,19 @@
   table.totals { @apply mt-3 ms-auto w-auto min-w-[280px]; }
   table.totals td { @apply border-0 py-1.5; }
   .demo-banner { @apply flex items-center justify-between gap-3 bg-[#fff8e6] border border-[#f0dfae] text-[#7a5b00] rounded-xl px-4 py-2.5 mt-4 text-[13px]; }
+}
+
+@media (max-width: 980px) {
+  header.top .wrap { min-height: 58px; gap: 10px; }
+  .desktop-nav { display: none; }
+  .me { gap: 7px; }
+  .me > span { display: none; }
+  .mobile-menu-button { @apply inline-flex items-center gap-1 rounded-lg border-0 bg-teal px-3 py-2 text-[13px] font-semibold text-white cursor-pointer; }
+  .mobile-menu-button:hover, .mobile-menu-button:focus-visible { background: #0b5f58; outline: 2px solid #b7e2db; outline-offset: 2px; }
+}
+
+@media (max-width: 760px) {
+  .drawer-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media print {

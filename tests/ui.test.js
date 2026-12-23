@@ -92,6 +92,41 @@ test('a signed-in owner gets the shell, the nav and the dashboard numbers', asyn
   assert.equal(window.document.documentElement.dir, 'rtl', 'Arabic is the default direction');
 });
 
+test('the owner navigation keeps every route behind five shortcuts and two grouped menus', async () => {
+  const window = renderWith(owner);
+  await new Promise((r) => setTimeout(r, 200));
+  const doc = window.document;
+  const expected = [
+    ['#/', 'dashboard'], ['#/sales', 'sales'], ['#/customers', 'customers'], ['#/products', 'products'],
+    ['#/quotes', 'quotes'], ['#/recurring', 'recurring'], ['#/credits', 'creditNotes'], ['#/suppliers', 'suppliers'],
+    ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'],
+    ['#/customers-value', 'customersValue'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'],
+    ['#/latefees', 'lateFees'], ['#/library', 'library'], ['#/diagram', 'diagram'], ['#/settings', 'settings'],
+  ];
+  const desktopLinks = [...doc.querySelectorAll('.desktop-nav .nav-link')];
+  assert.equal(doc.querySelectorAll('.desktop-nav .shortcut').length, 5);
+  assert.equal(doc.querySelectorAll('.desktop-nav .nav-group').length, 2);
+  assert.equal(desktopLinks.length, 20);
+  for (const [href, key] of expected) {
+    assert.equal(desktopLinks.filter((link) => link.getAttribute('href') === href).length, 1, `${href} remains in desktop navigation`);
+    assert.equal(desktopLinks.find((link) => link.getAttribute('href') === href).textContent, window.I18N.ar[key], `${key} keeps its Arabic label`);
+  }
+  const mobileLinks = [...doc.querySelectorAll('#mobile-nav .nav-link')];
+  assert.equal(mobileLinks.length, 20);
+  assert.equal(doc.querySelectorAll('#mobile-nav .drawer-group').length, 2);
+  const open = doc.getElementById('nav-open');
+  const drawer = doc.getElementById('mobile-nav');
+  open.click();
+  assert.equal(drawer.hidden, false);
+  assert.equal(open.getAttribute('aria-expanded'), 'true');
+  doc.getElementById('nav-close').click();
+  assert.equal(drawer.hidden, true);
+  assert.equal(open.getAttribute('aria-expanded'), 'false');
+  open.click();
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(drawer.hidden, true);
+});
+
 test('the customer portal renders for a customer login, with no shop navigation', async () => {
   const customer = { id: 9, name: 'Cust', role: 'customer', lang: 'ar', currency: 'EGP', customerId: 1, permissions: ['portal'] };
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/#/' });

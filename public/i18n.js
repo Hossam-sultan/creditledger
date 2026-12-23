@@ -2,6 +2,7 @@
 window.I18N = {
   ar: {
     app: 'كريدي ليدجر', tagline: 'بيع بالأجل، مخزون، وأقساط',
+    menu: 'القائمة', close: 'إغلاق', frequent: 'الأكثر استخدامًا', shopTools: 'أدوات المحل', reportsAdmin: 'التقارير والإدارة',
     login: 'تسجيل الدخول', register: 'حساب جديد', logout: 'خروج', email: 'البريد', phone: 'الموبايل',
     demoLogin: 'دخول الديمو', demoNotice: 'ديمو ببيانات عيّنة، وتعديلات الدفتر مش بتتسجل. حسابات الدخول بتفضل لحد حد الـ{cap}، وبعدها تسجيل جديد بيحذف الأقدم.',
     password: 'كلمة السر', business: 'اسم المحل', name: 'الاسم',
@@ -95,6 +96,7 @@ window.I18N = {
   },
   en: {
     app: 'CreditLedger', tagline: 'Credit sales, stock and instalments',
+    menu: 'Menu', close: 'Close', frequent: 'Most used', shopTools: 'Shop tools', reportsAdmin: 'Reports & administration',
     login: 'Sign in', register: 'Create account', logout: 'Sign out', email: 'Email', phone: 'Phone',
     demoLogin: 'Enter Demo', demoNotice: 'Read-only demo with sample data. Ledger changes are not saved. Accounts stay until the {cap}-account cap, then new signups remove the oldest.',
     password: 'Password', business: 'Business name', name: 'Name',
