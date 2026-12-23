@@ -12,7 +12,7 @@ module.exports = (ctx) => {
   const r = express.Router();
 
   r.get('/settings', auth.requireAuth, (req, res) => {
-    const b = db.prepare('SELECT id, name, currency, lang, tz, phone, address, vat_rate, late_fee_type, late_fee_value, late_fee_grace_days FROM businesses WHERE id = ?').get(req.user.business_id);
+    const b = db.prepare('SELECT id, name, currency, lang, tz, phone, address, vat_rate, late_fee_type, late_fee_value, late_fee_grace_days, cost_of_money_rate FROM businesses WHERE id = ?').get(req.user.business_id);
     res.json({ business: b });
   });
 
@@ -29,7 +29,7 @@ module.exports = (ctx) => {
         sets.push(`${col} = ?`); args.push(req.body[k]);
       }
     }
-    for (const [k, col] of Object.entries({ lateFeeValue: 'late_fee_value', lateFeeGraceDays: 'late_fee_grace_days' })) {
+    for (const [k, col] of Object.entries({ lateFeeValue: 'late_fee_value', lateFeeGraceDays: 'late_fee_grace_days', costOfMoneyRate: 'cost_of_money_rate' })) {
       if (req.body?.[k] !== undefined) {
         const v = Number(req.body[k]);
         if (!(v >= 0)) return fail(res, 'value_invalid', { field: k });

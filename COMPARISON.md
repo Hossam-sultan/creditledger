@@ -27,7 +27,7 @@ Not read yet, and therefore not used as a basis for any row below: the Zoho repo
 | --- | --- | --- | --- |
 | Cash flow view with a projected ending balance | Zoho (cash flow forecasting), Vyapar (cash and bank), Qoyod | **Built** (23 Dec) | The owner's first question is "will I make payroll". We already hold every future instalment, so a four-week projection costs us no new data. |
 | Margin by product and by customer | Vyapar (bill, party and item wise profit), Tally (cost centres) | **Built** (23 Dec) | We store cost at the moment of sale, so this is arithmetic we already have and never show. |
-| Which customers quietly cost money | none as a named report; Vyapar's party-wise profit is the nearest | **Build** | A credit shop's real risk is the customer who pays late, returns goods and still looks like revenue. Nobody sells this well, which makes it a reason to switch to us. |
+| Which customers quietly cost money | none as a named report; Vyapar's party-wise profit is the nearest | **Built** (23 Dec) | A credit shop's real risk is the customer who pays late, returns goods and still looks like revenue. Nobody sells this well, which makes it a reason to switch to us. |
 | Supplier price history | Tally (price levels), not as history in any of the five | **Build** | We already record every purchase line, so the last price paid per product per supplier is a query, and it is what a trader argues about. |
 | Targets and progress against them | Daftra (sales targets and commissions), Vyapar (dashboard targets) | **Build** | One number per month, shown against what has been invoiced and collected. Cheap, and it is what the owner is judged on. |
 | Alerts when a customer or a supplier crosses a line | Zoho (credit limit warnings), Daftra | **Build** | We block a sale over the limit but never tell the owner it happened. An alert centre is the missing half. |
@@ -76,7 +76,7 @@ Not read yet, and therefore not used as a basis for any row below: the Zoho repo
 
 ## What this audit changes
 
-Progress: cash flow (nine tests), the weekly report (four tests) and margin by product and by customer (five tests) are built. The page shows the opening balance, each
+Progress: cash flow (nine tests), the weekly report (four), margin by product and by customer (five) and the loss-making customer view (three) are built. The page shows the opening balance, each
 week's expected inflow and payables, the projected closing, and then the arithmetic behind it: every
 instalment counted, every instalment left out with its reason (more than 30 days late, or a customer
 whose paid-on-time rate is under 60% over at least two settled instalments), the money that falls

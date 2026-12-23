@@ -135,6 +135,9 @@ in production.
 | Margin | the customer row carries the same money plus the balance owed | revenue, margin, invoices, balance, discount |
 | Margin | a returned line reduces the revenue it earned | 2 units back, revenue 1600, qty 8 |
 | Margin | the window can be narrowed and widened | 1 day empty, 10 years full |
+| Customers value | a customer who paid at the counter carries no credit cost | contribution equals gross margin, verdict good |
+| Customers value | a sale below cost makes the customer a loss | gross -400, discount 1200, contribution negative, verdict loss |
+| Customers value | raising the cost of money raises the cost of credit | 18% to 36% doubles it |
 
 ## What is not covered yet
 

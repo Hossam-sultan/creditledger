@@ -4,7 +4,9 @@
   const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', currency: 'EGP', cache: {} };
 
   const t = (k) => (window.I18N[state.lang] && window.I18N[state.lang][k]) || window.I18N.en[k] || k;
-  const money = (n) => `${Number(n || 0).toLocaleString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${state.currency}`;
+  // Isolated left-to-right so a negative amount reads "-447.86 EGP" everywhere, not sometimes
+  // "EGP -447.86": the direction of the page must not move a minus sign.
+  const money = (n) => `\u2066${Number(n || 0).toLocaleString(state.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${state.currency}\u2069`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   async function api(method, url, body) {
@@ -41,7 +43,7 @@
 
   const NAV = [['#/', 'dashboard'], ['#/sales', 'sales'], ['#/customers', 'customers'], ['#/products', 'products'],
     ['#/quotes', 'quotes'], ['#/recurring', 'recurring'], ['#/credits', 'creditNotes'],
-    ['#/suppliers', 'suppliers'], ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'], ['#/latefees', 'lateFees'], ['#/library', 'library'],
+    ['#/suppliers', 'suppliers'], ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'], ['#/customers-value', 'customersValue'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'], ['#/latefees', 'lateFees'], ['#/library', 'library'],
     ['#/diagram', 'diagram'], ['#/settings', 'settings']];
 
   function shell(content) {
@@ -983,7 +985,7 @@
         ${kpi(t('revenue'), money(d.totals.revenue))}
         ${kpi(t('cost'), money(d.totals.cost))}
         ${kpi(t('margin'), money(d.totals.margin), 'good')}
-        ${kpi(t('marginPct'), `${d.totals.marginPct}%`)}
+        ${kpi(t('marginPct'), `\u2066${d.totals.marginPct}%\u2069`)}
         ${kpi(t('discountsGiven'), money(d.totals.discount), d.totals.discount > 0 ? 'warn' : '')}
       </div>
       <div class="card"><h2>${t('byProduct')}</h2>
@@ -993,8 +995,8 @@
           { label: t('revenue'), get: (r) => money(r.revenue) },
           { label: t('cost'), get: (r) => money(r.cost) },
           { label: t('margin'), get: (r) => money(r.margin) },
-          { label: t('marginPct'), get: (r) => `${r.marginPct}%` },
-          { label: t('marginShare'), get: (r) => `${r.marginSharePct}%` },
+          { label: t('marginPct'), get: (r) => `\u2066${r.marginPct}%\u2069` },
+          { label: t('marginShare'), get: (r) => `\u2066${r.marginSharePct}%\u2069` },
           { label: t('discountsGiven'), get: (r) => money(r.discount) },
         ], d.products)}
       </div>
@@ -1004,10 +1006,42 @@
           { label: t('sales'), get: (r) => r.invoices },
           { label: t('revenue'), get: (r) => money(r.revenue) },
           { label: t('margin'), get: (r) => money(r.margin) },
-          { label: t('marginPct'), get: (r) => `${r.marginPct}%` },
+          { label: t('marginPct'), get: (r) => `\u2066${r.marginPct}%\u2069` },
           { label: t('discountsGiven'), get: (r) => money(r.discount) },
           { label: t('balance'), get: (r) => money(r.balance) },
         ], d.customers)}
+      </div>`;
+  }
+
+  async function customersValueView(params) {
+    const days = [90, 365, 3650].includes(Number(params.get('days'))) ? Number(params.get('days')) : 365;
+    const d = await api('GET', `/api/reports/customers-value?days=${days}`);
+    const kpi = (label, value, tone) => `<div class="kpi${tone ? ' ' + tone : ''}"><b>${value}</b><span>${label}</span></div>`;
+    const badge = (v) => `<span class="risk ${v === 'loss' ? 'r2' : v === 'thin' ? 'r1' : 'r0'}">${t('cv_' + v)}</span>`;
+    return `<h1>${t('customersValue')}</h1>
+      <p class="lede">${t('customersValueNote')} ${d.from} → ${d.to} · ${t('costOfMoney')} ${d.costOfMoneyRate}%</p>
+      <div class="chips no-print">${[90, 365, 3650].map((n) => `<a class="chip${n === days ? ' on' : ''}" href="#/customers-value?days=${n}">${n} ${t('days')}</a>`).join('')}</div>
+      <div class="kpis small">
+        ${kpi(t('revenue'), money(d.totals.revenue))}
+        ${kpi(t('contribution'), money(d.totals.contribution), 'good')}
+        ${kpi(t('discountsGiven'), money(d.totals.discount), d.totals.discount > 0 ? 'warn' : '')}
+        ${kpi(t('creditCost'), money(d.totals.creditCost), d.totals.creditCost > 0 ? 'warn' : '')}
+        ${kpi(t('lossCustomers'), d.totals.loss, d.totals.loss > 0 ? 'warn' : '')}
+      </div>
+      <div class="card"><h2>${t('byCustomer')}</h2>
+        ${table([
+          { label: t('customer'), html: (r) => `<a href="#/customers/${r.id}">${esc(r.name)}</a>` },
+          { label: t('revenue'), get: (r) => money(r.revenue) },
+          { label: t('grossMargin'), get: (r) => money(r.gross) },
+          { label: t('discountsGiven'), get: (r) => money(r.discount) },
+          { label: t('returnedValue'), get: (r) => money(r.returned) },
+          { label: t('avgDaysLate'), get: (r) => r.avgDaysLate },
+          { label: t('creditCost'), get: (r) => money(r.creditCost) },
+          { label: t('contribution'), get: (r) => money(r.contribution) },
+          { label: t('contributionPct'), get: (r) => `\u2066${r.contributionPct}%\u2069` },
+          { label: t('status'), html: (r) => badge(r.verdict) },
+        ], d.customers)}
+        <p class="note">${t('contributionNote')}</p>
       </div>`;
   }
 
@@ -1045,6 +1079,7 @@
       else if (parts[0] === 'cashflow') content = await cashflowView(params);
       else if (parts[0] === 'weekly') content = await weeklyView();
       else if (parts[0] === 'margin') content = await marginView(params);
+      else if (parts[0] === 'customers-value') content = await customersValueView(params);
       else if (parts[0] === 'reminders') content = await remindersView();
       else if (parts[0] === 'books') content = await booksView(params);
       else if (parts[0] === 'latefees') content = await lateFeesView();

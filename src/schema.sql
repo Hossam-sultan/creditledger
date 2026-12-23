@@ -419,3 +419,6 @@ CREATE TABLE IF NOT EXISTS reminders (
 CREATE INDEX IF NOT EXISTS reminders_customer ON reminders(customer_id);
 
 ALTER TABLE users ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id);
+
+-- What the shop's own money costs it per year, used to price the credit it gives customers.
+ALTER TABLE businesses ADD COLUMN cost_of_money_rate REAL NOT NULL DEFAULT 18;

@@ -86,6 +86,11 @@ window.I18N = {
     margin: 'هامش الربح', marginNote: 'الربح بالصنف وبالعميل، والتكلفة اللي اتسجلت يوم البيع، والخصم اللي اتخص فعلاً',
     revenue: 'الإيراد', cost: 'التكلفة', marginPct: 'نسبة الهامش', marginShare: 'نصيبه من الربح',
     discountsGiven: 'خصومات', byProduct: 'بالصنف', byCustomer: 'بالعميل', days: 'يوم',
+    customersValue: 'العملاء اللي بياكلوا الربح', customersValueNote: 'مش بنحكم على العميل باللي عليه، لكن باللي بيسيبه: هامشه ناقص الخصم والمرتجعات وتكلفة الأجل',
+    contribution: 'اللي بيسيبه', contributionPct: 'نسبة اللي بيسيبه', grossMargin: 'الهامش قبل الخصم',
+    returnedValue: 'مرتجعات', avgDaysLate: 'متوسط أيام التأخير', creditCost: 'تكلفة الأجل', costOfMoney: 'تكلفة الفلوس % في السنة',
+    lossCustomers: 'عملاء بيخسّروا', cv_loss: 'بيخسّر', cv_thin: 'هامش ضعيف', cv_good: 'مربح',
+    contributionNote: 'تكلفة الأجل = المبلغ المقسط × تكلفة الفلوس × أيام التأخير ÷ 365، والتكلفة دي بتتظبط من الإعدادات',
   },
   en: {
     app: 'CreditLedger', tagline: 'Credit sales, stock and instalments',
@@ -174,5 +179,10 @@ window.I18N = {
     margin: 'Margin', marginNote: 'Profit by product and by customer, measured against the cost recorded on the day of the sale, with the discount actually given',
     revenue: 'Revenue', cost: 'Cost', marginPct: 'Margin %', marginShare: 'Share of profit',
     discountsGiven: 'Discounts', byProduct: 'By product', byCustomer: 'By customer', days: 'days',
+    customersValue: 'Customers who eat the profit', customersValueNote: 'A customer is judged by what he leaves behind, not what he owes: margin less discount, returns and the cost of the credit',
+    contribution: 'Contribution', contributionPct: 'Contribution %', grossMargin: 'Gross margin',
+    returnedValue: 'Returns', avgDaysLate: 'Average days late', creditCost: 'Cost of credit', costOfMoney: 'Cost of money % a year',
+    lossCustomers: 'Loss-making customers', cv_loss: 'Loss', cv_thin: 'Thin', cv_good: 'Profitable',
+    contributionNote: 'Cost of credit = financed amount x cost of money x days late / 365, and the rate is set in settings',
   },
 };

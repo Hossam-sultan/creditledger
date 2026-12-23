@@ -99,6 +99,9 @@ function seedDemo(db) {
     sale('CR-1007', 4, [[2, 4]], 0, 1, dayOffset(-1));
     // A negotiated price below the list price, so the margin screen has a real discount to show.
     sale('CR-1008', 0, [[0, 60, 215], [1, 20, 125]], 5000, 2, dayOffset(-6));
+    // A distressed sale below cost, still unpaid after two months: the customer who quietly costs
+    // money, which is the point of the customers-value screen.
+    sale('CR-1009', 4, [[2, 4, 560]], 0, 1, dayOffset(-70));
 
     // Two collections: one on time, one late, so "paid late" and the aging buckets both show.
     const payAgainst = (customerIdx, amount, when, note, saleId) => {

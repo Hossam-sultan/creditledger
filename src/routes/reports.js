@@ -384,6 +384,96 @@ module.exports = (ctx) => {
     });
   });
 
+
+  /**
+   * Which customers quietly cost money. A customer is not judged by what he owes but by what he
+   * leaves behind: margin on what he bought, less the discount he negotiated, less what came back,
+   * less what the credit itself costs while the money sits with him. The cost of money is a business
+   * setting, so the shop can price its own credit honestly instead of guessing.
+   */
+  r.get('/reports/customers-value', auth.requireAuth, auth.requirePermission('costs'), (req, res) => {
+    const b = req.user.business_id;
+    const tz = tzOf(b);
+    const to = isDate(req.query.to) ? req.query.to : todayIn(tz, ctx.now());
+    const days = Math.max(1, Math.min(3650, Number(req.query.days) || 365));
+    const from = isDate(req.query.from) ? req.query.from : addDays(to, -(days - 1));
+    const rate = Number(db.prepare('SELECT cost_of_money_rate FROM businesses WHERE id = ?').get(b)?.cost_of_money_rate || 0);
+    // Unpaid money is still out there: it is measured to today, not to the end of the window.
+    const todayStr = todayIn(tz, ctx.now());
+
+    const rows = db.prepare(`
+      SELECT c.id, c.name, c.phone,
+        COUNT(DISTINCT s.id) AS invoices,
+        COALESCE(SUM(s.subtotal), 0) AS revenue,
+        COALESCE(SUM(s.financed), 0) AS financed,
+        COALESCE(SUM(lines.cost), 0) AS cogs,
+        COALESCE(SUM(lines.discount), 0) AS discount
+      FROM sales s
+      JOIN customers c ON c.id = s.customer_id
+      LEFT JOIN (
+        SELECT si.sale_id, SUM(si.qty * si.cost_price) AS cost,
+          SUM(CASE WHEN p.sale_price > si.unit_price THEN (p.sale_price - si.unit_price) * si.qty ELSE 0 END) AS discount
+        FROM sale_items si JOIN products p ON p.id = si.product_id GROUP BY si.sale_id
+      ) lines ON lines.sale_id = s.id
+      WHERE s.business_id = ? AND s.status = 'active' AND s.biz_date BETWEEN ? AND ?
+      GROUP BY c.id`).all(b, from, to);
+
+    const returns = db.prepare(`
+      SELECT r.customer_id, COALESCE(SUM(ri.qty * ri.unit_price), 0) AS amount
+      FROM return_items ri JOIN returns r ON r.id = ri.return_id
+      WHERE r.business_id = ? AND r.biz_date BETWEEN ? AND ? GROUP BY r.customer_id`).all(b, from, to);
+    const backByCustomer = new Map(returns.map((r) => [r.customer_id, r.amount]));
+
+    const waiting = db.prepare(`
+      SELECT s.customer_id,
+        COALESCE(SUM(CASE WHEN julianday(COALESCE(pay.paid_at, ?)) > julianday(i.due_date)
+          THEN (julianday(COALESCE(pay.paid_at, ?)) - julianday(i.due_date)) * (i.amount + i.fee) ELSE 0 END), 0) AS day_amount,
+        COALESCE(SUM(i.amount + i.fee), 0) AS amount
+      FROM installments i
+      JOIN sales s ON s.id = i.sale_id
+      LEFT JOIN (
+        SELECT a.installment_id, MIN(p.paid_at) AS paid_at FROM allocations a
+        JOIN payments p ON p.id = a.source_id AND a.source_type = 'payment' GROUP BY a.installment_id
+      ) pay ON pay.installment_id = i.id
+      WHERE s.business_id = ? AND s.status = 'active' AND s.biz_date BETWEEN ? AND ?
+      GROUP BY s.customer_id`).all(todayStr, todayStr, b, from, to);
+    const waitByCustomer = new Map(waiting.map((w) => [w.customer_id, w]));
+
+    const customers = rows.map((c) => {
+      const revenue = round2(c.revenue);
+      const cogs = round2(c.cogs);
+      const discount = round2(c.discount);
+      const returned = round2(backByCustomer.get(c.id) || 0);
+      const w = waitByCustomer.get(c.id);
+      const avgDaysLate = w && w.amount > 0 ? round2(w.day_amount / w.amount) : 0;
+      const creditCost = rate > 0 && avgDaysLate > 0 ? round2((c.financed * (rate / 100) * avgDaysLate) / 365) : 0;
+      const gross = round2(revenue - cogs);
+      const contribution = round2(gross - discount - returned - creditCost);
+      return {
+        id: c.id, name: c.name, phone: c.phone, invoices: c.invoices,
+        revenue, cogs, gross, grossPct: revenue ? round2((gross / revenue) * 100) : 0,
+        discount, returned, avgDaysLate, creditCost, contribution,
+        contributionPct: revenue ? round2((contribution / revenue) * 100) : 0,
+        balance: repo.customerBalance(db, b, c.id),
+        verdict: contribution < 0 ? 'loss' : (revenue > 0 && contribution / revenue < 0.1 ? 'thin' : 'good'),
+      };
+    }).sort((a, z) => a.contribution - z.contribution);
+
+    res.json({
+      from, to, costOfMoneyRate: rate,
+      customers,
+      totals: {
+        revenue: round2(customers.reduce((s, c) => s + c.revenue, 0)),
+        contribution: round2(customers.reduce((s, c) => s + c.contribution, 0)),
+        discount: round2(customers.reduce((s, c) => s + c.discount, 0)),
+        returned: round2(customers.reduce((s, c) => s + c.returned, 0)),
+        creditCost: round2(customers.reduce((s, c) => s + c.creditCost, 0)),
+        loss: customers.filter((c) => c.verdict === 'loss').length,
+        thin: customers.filter((c) => c.verdict === 'thin').length,
+      },
+    });
+  });
+
   r.get('/reports/stock', auth.requireAuth, (req, res) => {
     const b = req.user.business_id;
     const products = db.prepare(`SELECT id, sku, name, name_ar, unit, stock, reorder_level, cost_price, sale_price FROM products
