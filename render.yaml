@@ -1,0 +1,25 @@
+# One-click demo on Render's free web service. No card, no paid plan.
+#
+# Why the free plan is enough here: the demo is read-only and reseeds the sample book on every cold
+# start, so the ephemeral filesystem costs nothing. Free instances sleep after 15 minutes idle and
+# take about a minute to wake; 750 free instance hours a month is plenty for one demo.
+#
+# Deploy: push this repo to GitHub, then in Render: New > Blueprint > pick the repo. Render reads
+# this file. Nothing else to configure, and no secret is needed.
+services:
+  - type: web
+    name: creditledger-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node server.js
+    healthCheckPath: /api/demo
+    envVars:
+      - key: DEMO_MODE
+        value: "1"
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/creditledger-data
+      - key: NODE_VERSION
+        value: "22.20.0"

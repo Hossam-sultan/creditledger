@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/* The UI is styled with Tailwind. Component classes below are Tailwind utilities grouped with
+   @apply so the markup stays readable; new markup can use utilities directly.
+   Build: npm run css  (writes public/styles.css; the built file is committed so the app needs no
+   build step at runtime and works offline). */
+@source "../../public/**/*.{html,js}";
+
+@theme {
+  --color-ink: #0f1b1a;
+  --color-body: #33433f;
+  --color-muted: #6d7f79;
+  --color-line: #dde5e1;
+  --color-bg: #f6f8f7;
+  --color-card: #ffffff;
+  --color-teal: #0f766e;
+  --color-teal-soft: #e6f4f1;
+  --color-amber: #b45309;
+  --color-danger: #b91c1c;
+  --font-sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  html { @apply antialiased; }
+  body { @apply m-0 bg-bg text-ink font-sans text-base leading-[1.55]; }
+  a { @apply text-inherit no-underline; }
+  h1 { @apply text-[30px] font-semibold leading-tight tracking-[-0.02em] mt-[26px] mb-[6px]; }
+  h2 { @apply text-lg font-semibold mb-3; }
+  h3 { @apply text-sm font-semibold text-muted uppercase tracking-[0.05em] mt-[18px] mb-2; }
+  table { @apply w-full border-collapse bg-card border border-line rounded-xl overflow-hidden; }
+  th { @apply text-start text-xs uppercase tracking-[0.05em] text-muted px-3 py-2.5 border-b border-line bg-[#fbfcfc] font-semibold; }
+  td { @apply px-3 py-2.5 border-b border-line text-sm tabular-nums whitespace-nowrap; }
+  tr:last-child td { @apply border-b-0; }
+  label { @apply block text-[13px] text-muted mt-2.5 mb-1; }
+  input, select { @apply w-full border border-line rounded-[9px] px-[11px] py-2.5 text-[15px] bg-card text-ink; }
+  input:focus, select:focus { @apply outline-2 outline-teal-soft border-teal; }
+  pre { @apply bg-ink text-teal-soft p-3 rounded-[10px] overflow-auto text-xs text-left; }
+  summary { @apply cursor-pointer text-teal text-[13px]; }
+  footer { @apply text-muted text-[13px] pt-6 pb-10; }
+}
+
+@layer components {
+  .wrap { @apply mx-auto max-w-[1120px] px-[22px]; }
+  header.top { @apply bg-card border-b border-line sticky top-0 z-10; }
+  header.top .wrap { @apply flex items-center gap-[18px] flex-wrap py-2 min-h-[62px]; }
+  .logo { @apply font-bold tracking-[-0.02em] text-lg text-teal; }
+  .logo span { @apply text-ink; }
+  nav { @apply flex gap-3.5 flex-wrap text-sm text-muted; }
+  nav a:hover { @apply text-teal; }
+  .me { @apply ms-auto flex items-center gap-2.5 text-[13px] text-muted; }
+  .lede { @apply text-muted mb-[18px]; }
+  .card { @apply bg-card border border-line rounded-2xl px-5 py-[18px] mb-4; }
+  .kpis { @apply grid gap-2.5 my-4 grid-cols-[repeat(auto-fit,minmax(158px,1fr))]; }
+  .kpi { @apply block bg-card border border-line rounded-xl px-3.5 py-3; }
+  .kpi b { @apply block text-[22px] tracking-[-0.02em] tabular-nums; }
+  .kpi span { @apply text-xs text-muted; }
+  .kpis.small { @apply grid-cols-[repeat(auto-fit,minmax(140px,1fr))]; }
+  .kpis.small .kpi b { @apply text-lg; }
+  .kpi.warn { @apply border-[#f3d3b5] bg-[#fffaf4]; }
+  .kpi.warn b { @apply text-amber; }
+  .kpi.good { @apply border-[#bfe6da] bg-[#f4fbf8]; }
+  .kpi.good b { @apply text-teal; }
+  .row { @apply flex gap-2.5 items-center my-3 flex-wrap; }
+  .auth { @apply max-w-[420px] mx-auto mt-[8vh]; }
+  .auth h1 { @apply text-center; }
+  .note { @apply text-[13px] text-muted; }
+  .note-inline { @apply text-[11px] text-muted normal-case tracking-normal font-normal; }
+  .empty { @apply text-muted text-sm py-2.5; }
+  .chips { @apply flex gap-2 my-3.5 flex-wrap; }
+  .chip { @apply border border-line rounded-full px-3.5 py-1.5 text-[13px] bg-card; }
+  .chip.on { @apply bg-teal text-white border-teal; }
+  .lines { @apply grid gap-2 my-2; }
+  .line { @apply grid grid-cols-[2fr_1fr_1fr] gap-2; }
+  button.primary { @apply bg-teal text-white border-0 rounded-[10px] px-[18px] py-[11px] text-[15px] font-semibold cursor-pointer; }
+  button.ghost, .ghost { @apply inline-block bg-card border border-line rounded-lg px-[11px] py-[7px] text-[13px] cursor-pointer text-body; }
+  button.ghost:hover, .ghost:hover { @apply border-teal text-teal; }
+  .grid { @apply grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]; }
+  .grid2 { @apply grid grid-cols-2 gap-[18px]; }
+  .entry h2 { @apply text-base; }
+  .roles { @apply text-[11px] text-teal uppercase tracking-[0.06em]; }
+  /* A query result can have many columns: scroll inside the card instead of spilling over it. */
+  .result { @apply mt-2 overflow-x-auto rounded-xl; }
+  /* A wide table scrolls inside its card instead of clipping its last column on a phone. */
+  .table-scroll { @apply w-full overflow-x-auto; }
+  .table-scroll table { @apply w-max min-w-full; }
+  .result table { @apply min-w-full w-max; }
+  .result th, .result td { @apply whitespace-nowrap; }
+  details { @apply mt-2; }
+  .bars { @apply grid gap-1.5; }
+  .bar-row { @apply grid grid-cols-[56px_1fr_110px] items-center gap-2.5 text-[12.5px] text-body; }
+  .bar-label { @apply text-muted tabular-nums; }
+  .bar { @apply h-[9px] bg-[#eef2f1] rounded-[5px] overflow-hidden; }
+  .bar i { @apply block h-full bg-teal rounded-[5px]; }
+  .bar-value { @apply text-end tabular-nums; }
+  .risk { @apply inline-block min-w-[34px] text-center rounded-full px-2 py-0.5 text-xs font-semibold; }
+  .risk.r0 { @apply bg-teal-soft text-teal; }
+  .risk.r1 { @apply bg-[#fef3c7] text-[#92400e]; }
+  .risk.r2 { @apply bg-[#fee2e2] text-danger; }
+  #toast { @apply fixed start-1/2 -translate-x-1/2 bottom-6 bg-ink text-white px-[18px] py-[11px] rounded-full text-sm z-50 opacity-0 pointer-events-none transition-opacity duration-200; }
+  #toast.show { @apply opacity-100; }
+  #toast[data-kind="err"] { @apply bg-danger; }
+  .print-head { @apply hidden; }
+  table.totals { @apply mt-3 ms-auto w-auto min-w-[280px]; }
+  table.totals td { @apply border-0 py-1.5; }
+  .demo-banner { @apply flex items-center justify-between gap-3 bg-[#fff8e6] border border-[#f0dfae] text-[#7a5b00] rounded-xl px-4 py-2.5 mt-4 text-[13px]; }
+}
+
+@media print {
+  header.top, nav, .me, .row, footer, #toast, .no-print, button, .chips, .demo-banner { display: none; }
+  body { background: #fff; }
+  .card { border: none; padding: 0; margin: 0 0 14px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 15px; margin: 12px 0 6px; }
+  table { font-size: 12px; }
+  th, td { padding: 6px 8px; }
+  .kpis { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .kpi { border: 1px solid #ccc; padding: 8px; }
+  .kpi b { font-size: 15px; }
+  .print-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 14px; font-size: 12px; }
+  .ph-title { font-size: 18px; font-weight: 700; }
+}
+
+@media (max-width: 820px) {
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  h1 { font-size: 24px; }
+  td, th { white-space: nowrap; }
+  .line { grid-template-columns: 1fr 1fr; }
+  .line select { grid-column: 1 / -1; }
+  td, th { padding: 8px 9px; font-size: 12.5px; }
+}
