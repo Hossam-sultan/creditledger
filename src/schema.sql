@@ -58,6 +58,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
+CREATE TABLE IF NOT EXISTS demo_accounts (
+  business_id  INTEGER PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
+  owner_user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS demo_accounts_oldest ON demo_accounts(created_at, business_id);
+
 CREATE TABLE IF NOT EXISTS products (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id   INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

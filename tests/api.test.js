@@ -38,6 +38,11 @@ test('auth: wrong password is refused, right one works, logout ends the session'
   assert.equal(me.status, 401);
 });
 
+test('auth: the demo quick-login route is unavailable outside demo mode', async () => {
+  const res = await app.call('POST', '/api/auth/demo-login', {});
+  assert.equal(res.status, 404);
+});
+
 test('auth: mutations without the fetch header are refused (CSRF guard)', async () => {
   const res = await fetch(`${app.base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'a@example.com', password: 'secret123' }) });
   assert.equal(res.status, 403);

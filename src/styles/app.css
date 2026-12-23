@@ -63,6 +63,9 @@
   .row { @apply flex gap-2.5 items-center my-3 flex-wrap; }
   .auth { @apply max-w-[420px] mx-auto mt-[8vh]; }
   .auth h1 { @apply text-center; }
+  .demo-entry { @apply border-b border-line pb-3 mb-3; }
+  .demo-entry .note { @apply mb-2; }
+  .demo-login { @apply w-full; }
   .note { @apply text-[13px] text-muted; }
   .note-inline { @apply text-[11px] text-muted normal-case tracking-normal font-normal; }
   .empty { @apply text-muted text-sm py-2.5; }

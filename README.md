@@ -36,8 +36,7 @@ who is late.
 
 ## Demo mode
 
-`DEMO_MODE=1 npm start` runs a public demo: sample book seeded on boot, a banner saying so, a reset
-button (owner only, throttled), signup closed. See `docs/DEMO.md` and `render.yaml`.
+`DEMO_MODE=1 npm start` runs a public demo: the shared sample book is seeded on boot, a banner says it is a demo, signup creates an isolated read-only copy, and the shared owner can reset. The cap is 50 registered demo accounts; new signups at the cap remove the oldest account. See `docs/DEMO.md` and `render.yaml`.
 
 ## Styling
 

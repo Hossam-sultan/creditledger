@@ -199,6 +199,39 @@ test('the add-product and add-supplier forms are wired, not left to a native sub
   }
 });
 
+test('a signed-out demo offers an English one-click entry and lands in the owner account', async () => {
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/#/' });
+  const { window } = dom;
+  window.localStorage.setItem('cl-lang', 'en');
+  const demoOwner = { ...owner, email: 'demo@creditledger.local', role: 'owner', lang: 'en' };
+  const calls = [];
+  window.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push({ url: u, body: opts.body });
+    if (u.includes('/api/demo')) return { ok: true, status: 200, text: async () => JSON.stringify({ demo: true }) };
+    if (u.includes('/api/auth/me')) return { ok: false, status: 401, text: async () => JSON.stringify({ error: { code: 'not_signed_in' } }) };
+    if (u.includes('/api/auth/demo-login')) return { ok: true, status: 200, text: async () => JSON.stringify({ user: demoOwner, demo: true }) };
+    if (u.includes('/api/reports/analytics')) return { ok: true, status: 200, text: async () => JSON.stringify({ kpis: {}, aging: {}, trends: { salesByDay: [], collectedByDay: [], months: [], expensesByCategory: [] }, customers: { topDebtors: [], topByRevenue: [], overLimitRows: [] }, stock: { byWarehouse: [], topProducts: [], lowRows: [], deadRows: [] }, suppliers: { top: [] }, operations: {}, staff: [] }) };
+    return { ok: true, status: 200, text: async () => '{}' };
+  };
+  window.eval(i18nJs);
+  window.eval(appJs);
+  await new Promise((r) => setTimeout(r, 150));
+  const doc = window.document;
+  const button = doc.getElementById('demo-login');
+  assert.ok(button, 'the button is shown before sign-in');
+  assert.equal(button.textContent, 'Enter Demo');
+  assert.match(doc.querySelector('.demo-entry').textContent, /sample data/i);
+  assert.match(doc.querySelector('.demo-entry').textContent, /not saved/i);
+  button.click();
+  await new Promise((r) => setTimeout(r, 250));
+  const request = calls.find((c) => c.url.includes('/api/auth/demo-login'));
+  assert.ok(request, 'the button calls the dedicated demo-only route');
+  assert.equal(request.body, '{}', 'it does not send user-selected account details');
+  assert.ok(doc.querySelector('.demo-banner'), 'the dashboard shows the read-only demo banner');
+  assert.equal(doc.documentElement.lang, 'en');
+});
+
 test('the demo banner appears straight after signing in, without a reload', async () => {
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/#/' });
   const { window } = dom;

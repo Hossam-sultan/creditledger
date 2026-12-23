@@ -1,13 +1,15 @@
 'use strict';
 const express = require('express');
 const { hashPassword, verifyPassword, DUMMY_HASH, can, ROLES } = require('../auth');
+const { seedDemo, DEMO_EMAIL, DEMO_ACCOUNT_CAP } = require('../demo');
 const { fail, str, isEmail } = require('../util');
+
 
 const MAX_FAILS = 8;
 const LOCK_MINUTES = 15;
 
 module.exports = (ctx) => {
-  const { db, auth, license } = ctx;
+  const { db, auth, license, demo, demoAccountCap = DEMO_ACCOUNT_CAP } = ctx;
   const r = express.Router();
 
   const userPayload = (u) => ({
@@ -19,8 +21,6 @@ module.exports = (ctx) => {
   });
 
   r.post('/register', (req, res) => {
-    // The public demo is a shared book; new businesses would only add noise to it.
-    if (ctx.demo) return fail(res, 'demo_read_only_signup', {}, 403);
     const business = str(req.body?.business, 120);
     const name = str(req.body?.name, 120);
     const email = str(req.body?.email, 160).toLowerCase();
@@ -34,6 +34,21 @@ module.exports = (ctx) => {
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) return fail(res, 'email_taken', { field: 'email' }, 409);
 
     const created = db.transaction(() => {
+      if (ctx.demo) {
+        const active = db.prepare('SELECT COUNT(*) AS count FROM demo_accounts').get().count;
+        if (active >= demoAccountCap) {
+          const oldest = db.prepare('SELECT business_id FROM demo_accounts ORDER BY created_at, business_id LIMIT 1').get();
+          if (oldest) db.prepare('DELETE FROM businesses WHERE id = ?').run(oldest.business_id);
+        }
+        const businessId = seedDemo(db, {
+          businessName: business, ownerName: name, ownerEmail: email, ownerPassword: password,
+          lang, includePortalAccounts: false,
+        });
+        const owner = db.prepare(`SELECT u.*, b.name AS business_name, b.currency, b.tz FROM users u
+          JOIN businesses b ON b.id = u.business_id WHERE u.email = ?`).get(email);
+        db.prepare('INSERT INTO demo_accounts (business_id, owner_user_id) VALUES (?,?)').run(businessId, owner.id);
+        return owner;
+      }
       const b = db.prepare('INSERT INTO businesses (name, lang, tz) VALUES (?,?,?)').run(business, lang, tz);
       db.prepare("INSERT INTO warehouses (business_id, name, name_ar, is_default) VALUES (?,?,?,1)").run(b.lastInsertRowid, 'Main warehouse', 'المخزن الرئيسي');
       require('../gl').ensureChart(db, b.lastInsertRowid);
@@ -42,7 +57,7 @@ module.exports = (ctx) => {
       return db.prepare(`SELECT u.*, b.name AS business_name, b.currency, b.tz FROM users u JOIN businesses b ON b.id = u.business_id WHERE u.id = ?`).get(u.lastInsertRowid);
     })();
     auth.startSession(res, created.id);
-    res.status(201).json({ user: userPayload(created) });
+    res.status(201).json({ user: userPayload(created), demo: !!ctx.demo });
   });
 
   r.post('/login', (req, res) => {
@@ -64,6 +79,15 @@ module.exports = (ctx) => {
     auth.startSession(res, row.id);
     // `demo` travels with the sign-in so the page can show the demo banner without a reload.
     res.json({ user: userPayload(row), demo: !!ctx.demo });
+  });
+
+  r.post('/demo-login', (req, res) => {
+    if (!demo) return fail(res, 'not_found', {}, 404);
+    const row = db.prepare(`SELECT u.*, b.name AS business_name, b.currency, b.tz FROM users u
+      JOIN businesses b ON b.id = u.business_id WHERE u.email = ? AND u.role = 'owner' AND u.active = 1`).get(DEMO_EMAIL);
+    if (!row) return fail(res, 'demo_unavailable', {}, 503);
+    auth.startSession(res, row.id);
+    res.json({ user: userPayload(row), demo: true });
   });
 
   r.post('/logout', (req, res) => {

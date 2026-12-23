@@ -5,14 +5,10 @@ A shareable link where anyone can see the system itself, without the source and 
 ## What it is
 
 - The same app, run with `DEMO_MODE=1`.
-- On first boot (and after every restart) it seeds a complete sample book: 4 products, 3 customers,
-  4 credit sales with instalments, a payment, a return, a supplier with a payable, expenses, and a
-  customer login for the portal.
-- A banner on every page says it is a demo. A **Reset data** button puts the sample book back and
-  signs everyone out. Reset is owner-only and throttled to once a minute.
-- Signup is closed, so the shared book cannot fill with junk.
-- Nothing real is ever stored: the demo uses its own database, its own directory and its own
-  credentials.
+- On first boot (and after every restart) it seeds a complete shared sample book. New visitors can register with a normal email and receive their own copy of the sample book.
+- All demo accounts are read-only. Attempts to change demo data are refused; changes do not persist. The shared owner account can reset the shared sample book, which signs that account out; registered copies remain untouched.
+- Demo registrations are capped at 50 accounts. When a new signup arrives at the cap, the oldest registered demo account and its sample data are removed.
+- Demo login credentials are kept to support sign-in; they are not the trader's real account data.
 
 ## Demo logins
 

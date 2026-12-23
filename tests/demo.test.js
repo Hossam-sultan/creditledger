@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { openDb, migrate } = require('../src/db');
 const { createApp } = require('../src/app');
-const { seedDemo, DEMO_EMAIL, DEMO_PASSWORD } = require('../src/demo');
+const { seedDemo, DEMO_EMAIL, DEMO_PASSWORD, DEMO_ACCOUNT_CAP } = require('../src/demo');
 
 let server; let base; let cookie = ''; let dir; let db;
 
@@ -15,7 +15,7 @@ test.before(async () => {
   db = openDb(path.join(dir, 'demo.db'));
   migrate(db);
   seedDemo(db);
-  const app = createApp(db, { demo: true });
+  const app = createApp(db, { demo: true, demoAccountCap: 2 });
   server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -42,6 +42,8 @@ test('the demo advertises itself and its login', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.demo, true);
   assert.equal(res.body.login.email, DEMO_EMAIL);
+  assert.equal(res.body.accountCap, 2);
+  assert.equal(DEMO_ACCOUNT_CAP, 50);
 });
 
 test('the demo owner signs in and sees the sample book', async () => {
@@ -56,13 +58,59 @@ test('the demo owner signs in and sees the sample book', async () => {
   assert.ok(dash.body.customers.total >= 3);
 });
 
-test('signup is closed on the demo so the shared book stays clean', async () => {
-  const res = await call('POST', '/api/auth/register', { business: 'X', name: 'X', email: 'x@example.com', password: 'secret123' });
-  assert.equal(res.status, 403);
-  assert.equal(res.body.error.code, 'demo_read_only_signup');
+test('one-click entry is locked to the demo owner and customer portal login still works', async () => {
+  const demo = await call('POST', '/api/auth/demo-login', { email: 'cashier@creditledger.local', password: 'ignored' });
+  assert.equal(demo.status, 200);
+  assert.equal(demo.body.user.email, DEMO_EMAIL);
+  assert.equal(demo.body.user.role, 'owner');
+  assert.equal(demo.body.demo, true);
+
+  const customer = await call('POST', '/api/auth/login', { email: '01012345678', password: DEMO_PASSWORD });
+  assert.equal(customer.status, 200);
+  assert.equal(customer.body.user.role, 'customer');
+  assert.equal((await call('GET', '/api/portal/me')).status, 200);
+  await call('POST', '/api/auth/logout', {});
+});
+
+test('signup creates an isolated seeded copy, sign-in works, and the oldest is removed at the cap', async () => {
+  const firstEmail = 'first-demo@example.com';
+  const secondEmail = 'second-demo@example.com';
+  const thirdEmail = 'third-demo@example.com';
+  const password = 'secret123';
+  await call('POST', '/api/auth/logout', {});
+
+  const first = await call('POST', '/api/auth/register', { business: 'First Demo', name: 'First', email: firstEmail, password });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.demo, true);
+  assert.equal(first.body.user.email, firstEmail);
+  assert.equal((await call('GET', '/api/customers')).body.customers.length, 5);
+  const firstBusinessId = first.body.user.businessId;
+  const blocked = await call('POST', '/api/customers', { name: 'Not retained', creditLimit: 100 });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.error.code, 'demo_read_only');
+  await call('POST', '/api/auth/logout', {});
+  const relogin = await call('POST', '/api/auth/login', { email: firstEmail, password });
+  assert.equal(relogin.status, 200);
+  assert.equal(relogin.body.user.businessId, firstBusinessId);
+
+  const second = await call('POST', '/api/auth/register', { business: 'Second Demo', name: 'Second', email: secondEmail, password });
+  assert.equal(second.status, 201);
+  assert.notEqual(second.body.user.businessId, firstBusinessId);
+  assert.equal((await call('GET', '/api/customers')).body.customers.length, 5);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM demo_accounts').get().count, 2);
+
+  const third = await call('POST', '/api/auth/register', { business: 'Third Demo', name: 'Third', email: thirdEmail, password });
+  assert.equal(third.status, 201);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM demo_accounts').get().count, 2);
+  assert.equal(db.prepare('SELECT id FROM businesses WHERE id = ?').get(firstBusinessId), undefined, 'the oldest registered copy is deleted at the cap');
+  assert.equal((await call('POST', '/api/auth/login', { email: firstEmail, password })).status, 401);
+  await call('POST', '/api/auth/logout', {});
+  await call('POST', '/api/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
 });
 
 test('a visitor cannot write into the shared demo book', async () => {
+  await call('POST', '/api/auth/logout', {});
+  await call('POST', '/api/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
   const customers = (await call('GET', '/api/customers')).body.customers;
   const before = customers.length;
   const attempts = [
@@ -99,6 +147,9 @@ test('reads still work on the demo', async () => {
 });
 
 test('reset puts the sample book back and ends the session', async () => {
+  await call('POST', '/api/auth/logout', {});
+  await call('POST', '/api/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
+  const registeredBefore = db.prepare('SELECT COUNT(*) AS count FROM demo_accounts').get().count;
   // a stale tab or a direct database change is what reset exists for
   db.prepare("INSERT INTO customers (business_id, name, credit_limit) VALUES ((SELECT id FROM businesses LIMIT 1), 'Throwaway customer', 100)").run();
   const before = (await call('GET', '/api/customers')).body.customers.length;
@@ -111,9 +162,17 @@ test('reset puts the sample book back and ends the session', async () => {
   assert.equal(again.status, 200);
   const customers = (await call('GET', '/api/customers')).body.customers;
   assert.equal(customers.length, 5, 'the throwaway customer is gone and the five sample customers are back');
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM demo_accounts').get().count, registeredBefore, 'reset leaves personal demo accounts intact');
+  const surviving = db.prepare('SELECT u.email FROM demo_accounts d JOIN users u ON u.id = d.owner_user_id LIMIT 1').get();
+  assert.ok(surviving);
+  await call('POST', '/api/auth/login', { email: surviving.email, password: 'secret123' });
+  assert.equal((await call('GET', '/api/customers')).body.customers.length, 5, 'a registered copy still works after shared reset');
+  await call('POST', '/api/auth/logout', {});
+  await call('POST', '/api/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
 });
 
 test('reset is throttled so a visitor cannot hammer the database', async () => {
+  await call('POST', '/api/auth/login', { email: DEMO_EMAIL, password: DEMO_PASSWORD });
   const res = await call('POST', '/api/demo/reset', {});
   assert.equal(res.status, 429);
 });

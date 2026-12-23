@@ -1,7 +1,7 @@
 /* CreditLedger front end: one page, no reloads. Every action is a fetch and a re-render. */
 (() => {
   const app = document.getElementById('app');
-  const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', currency: 'EGP', cache: {} };
+  const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', currency: 'EGP', cache: {}, demoAccountCap: 50 };
 
   const t = (k) => (window.I18N[state.lang] && window.I18N[state.lang][k]) || window.I18N.en[k] || k;
   // Isolated left-to-right so a negative amount reads "-447.86 EGP" everywhere, not sometimes
@@ -78,16 +78,21 @@
   // ---------- views ----------
   function loginView(mode) {
     const isReg = mode === 'register';
+    const demoNotice = t('demoNotice').replace('{cap}', String(state.demoAccountCap));
     return `<div class="auth">
       <h1>${isReg ? t('register') : t('login')}</h1>
       <form id="auth-form" class="card">
+        ${state.demo ? `<div class="demo-entry">
+          <p class="note">${demoNotice}</p>
+          ${!isReg ? `<button class="primary demo-login" id="demo-login" type="button">${t('demoLogin')}</button>` : ''}
+        </div>` : ''}
         ${isReg ? `<label>${t('business')}<input name="business" required></label>
         <label>${t('name')}<input name="name" required></label>` : ''}
         <label>${t('email')} / ${t('phone')}<input name="email" required autocomplete="username"></label>
         <label>${t('password')}<input name="password" type="password" required autocomplete="${isReg ? 'new-password' : 'current-password'}"></label>
         <button class="primary" type="submit">${isReg ? t('register') : t('login')}</button>
-        ${state.demo ? `<p class="note">${state.lang === 'ar' ? 'دخول التجربة:' : 'Demo login:'} demo@creditledger.local / demo12345<br>${state.lang === 'ar' ? 'دخول عميل:' : 'Customer:'} 01012345678 / demo12345</p>` : ''}
-        <p class="note">${state.demo ? '' : (isReg ? `<a href="#/login">${t('login')}</a>` : `<a href="#/register">${t('register')}</a>`)}</p>
+        ${state.demo && !isReg ? `<p class="note">${state.lang === 'ar' ? 'دخول بوابة العميل:' : 'Customer portal login:'} 01012345678 / demo12345</p>` : ''}
+        <p class="note"><a href="#/${isReg ? 'login' : 'register'}">${isReg ? t('login') : t('register')}</a></p>
       </form></div>`;
   }
 
@@ -1096,6 +1101,24 @@
 
   function wireAuth() {
     const form = document.getElementById('auth-form');
+    const demoButton = document.getElementById('demo-login');
+    if (demoButton) demoButton.addEventListener('click', async () => {
+      demoButton.disabled = true;
+      try {
+        const res = await api('POST', '/api/auth/demo-login', {});
+        if (!res.demo || res.user?.email?.toLowerCase() !== 'demo@creditledger.local' || res.user?.role !== 'owner') {
+          throw new Error('demo_account_mismatch');
+        }
+        state.user = res.user;
+        state.demo = true;
+        state.currency = res.user.currency || 'EGP';
+        state.lang = res.user.lang || state.lang;
+        toast(`${res.user.name}`);
+        location.hash = '#/';
+        render();
+      } catch (e) { toast(e.payload ? e.payload.code : e.message, 'err'); }
+      finally { demoButton.disabled = false; }
+    });
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const data = Object.fromEntries(new FormData(form));
@@ -1511,9 +1534,14 @@
 
   async function boot() {
     try {
+      const demoInfo = await api('GET', '/api/demo');
+      state.demo = !!demoInfo.demo;
+      if (Number.isInteger(demoInfo.accountCap) && demoInfo.accountCap > 0) state.demoAccountCap = demoInfo.accountCap;
+    } catch { state.demo = false; }
+    try {
       const me = await api('GET', '/api/auth/me');
       state.user = me.user;
-      state.demo = !!me.demo;
+      state.demo = state.demo || !!me.demo;
       state.currency = me.user.currency || 'EGP';
       state.lang = me.user.lang || state.lang;
     } catch { state.user = null; }

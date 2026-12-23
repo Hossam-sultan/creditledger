@@ -4,6 +4,7 @@ const path = require('path');
 const { createAuth } = require('./auth');
 const { verify: verifyLicense, PLANS } = require('./license');
 const { todayIn } = require('./util');
+const { DEMO_ACCOUNT_CAP } = require('./demo');
 
 function createApp(db, opts = {}) {
   const app = express();
@@ -15,7 +16,7 @@ function createApp(db, opts = {}) {
 
   const auth = createAuth(db, { cookieSecure: process.env.NODE_ENV === 'production' });
   const demo = process.env.DEMO_MODE === '1' || opts.demo === true;
-  const ctx = { db, auth, now, license, todayIn, demo };
+  const ctx = { db, auth, now, license, todayIn, demo, demoAccountCap: opts.demoAccountCap ?? DEMO_ACCOUNT_CAP };
 
   app.disable('x-powered-by');
   app.set('trust proxy', process.env.TRUST_PROXY ? 1 : false);
@@ -35,10 +36,10 @@ function createApp(db, opts = {}) {
     next();
   });
 
-  // A public demo is one shared book: a visitor may look and click, but never write into what the
-  // next visitor sees. Only signing in and out and the owner's reset are let through.
+  // Demo mode keeps the shared sample account read-only. Signup is allowed, but each signup gets
+  // its own seeded copy, and all data-changing requests remain refused.
   if (demo) {
-    const ALLOWED = new Set(['/auth/login', '/auth/logout', '/auth/register', '/demo/reset']);
+    const ALLOWED = new Set(['/auth/login', '/auth/demo-login', '/auth/logout', '/auth/register', '/demo/reset']);
     app.use('/api', (req, res, next) => {
       if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return next();
       const path = req.path.replace(/\/+$/, '') || '/';

@@ -15,6 +15,7 @@ const gl = require('./gl');
 const DEMO_BUSINESS = 'النور لتجارة مواد البناء (بيانات تجريبية)';
 const DEMO_EMAIL = 'demo@creditledger.local';
 const DEMO_PASSWORD = 'demo12345';
+const DEMO_ACCOUNT_CAP = 50;
 const VAT_RATE = 14;
 
 const dayOffset = (offset) => {
@@ -25,18 +26,24 @@ const dayOffset = (offset) => {
 const r2 = (n) => Math.round(n * 100) / 100;
 const OPENING_CASH = 300000;
 
-function seedDemo(db) {
+function seedDemo(db, options = {}) {
+  const businessName = options.businessName || DEMO_BUSINESS;
+  const ownerName = options.ownerName || 'حسام سلطان';
+  const ownerEmail = options.ownerEmail || DEMO_EMAIL;
+  const ownerPassword = options.ownerPassword || DEMO_PASSWORD;
+  const lang = options.lang === 'en' ? 'en' : 'ar';
+  const includePortalAccounts = options.includePortalAccounts !== false;
   return db.transaction(() => {
     const b = db.prepare('INSERT INTO businesses (name, currency, lang, tz, phone, address, vat_rate) VALUES (?,?,?,?,?,?,?)')
-      .run(DEMO_BUSINESS, 'EGP', 'ar', 'Africa/Cairo', '01000000000', 'القاهرة', VAT_RATE).lastInsertRowid;
+      .run(businessName, 'EGP', lang, 'Africa/Cairo', '01000000000', 'القاهرة', VAT_RATE).lastInsertRowid;
     const wh = db.prepare('INSERT INTO warehouses (business_id, name, name_ar, is_default) VALUES (?,?,?,1)')
       .run(b, 'Main warehouse', 'المخزن الرئيسي').lastInsertRowid;
     const wh2 = db.prepare('INSERT INTO warehouses (business_id, name, name_ar) VALUES (?,?,?)')
       .run(b, 'Second store', 'فرع المعادي').lastInsertRowid;
 
-    db.prepare('INSERT INTO users (business_id, name, email, password_hash, role) VALUES (?,?,?,?,?)')
-      .run(b, 'حسام سلطان', DEMO_EMAIL, hashPassword(DEMO_PASSWORD), 'owner');
-    db.prepare('INSERT INTO users (business_id, name, email, password_hash, role) VALUES (?,?,?,?,?)')
+    db.prepare('INSERT INTO users (business_id, name, email, password_hash, role, lang) VALUES (?,?,?,?,?,?)')
+      .run(b, ownerName, ownerEmail, hashPassword(ownerPassword), 'owner', lang);
+    if (includePortalAccounts) db.prepare('INSERT INTO users (business_id, name, email, password_hash, role) VALUES (?,?,?,?,?)')
       .run(b, 'سارة (كاشير)', 'cashier@creditledger.local', hashPassword(DEMO_PASSWORD), 'cashier');
 
     // What the shelf was worth on day one, before a single sale moved it.
@@ -150,13 +157,15 @@ function seedDemo(db) {
     expense('transport', 3500, dayOffset(-12), 'نقل بضاعة للعميل');
     expense('utilities', 2200, dayOffset(-8), 'كهربا ومياه');
 
-    // A supplier login so the vendor portal can be shown.
-    db.prepare("INSERT INTO users (business_id, supplier_id, name, phone, password_hash, role) VALUES (?,?,?,?,?,'customer')")
-      .run(b, supplier, 'شركة الدلتا للأسمنت', '01055555555', hashPassword(DEMO_PASSWORD));
+    if (includePortalAccounts) {
+      // A supplier login so the vendor portal can be shown.
+      db.prepare("INSERT INTO users (business_id, supplier_id, name, phone, password_hash, role) VALUES (?,?,?,?,?,'customer')")
+        .run(b, supplier, 'شركة الدلتا للأسمنت', '01055555555', hashPassword(DEMO_PASSWORD));
 
-    // A customer login so the portal can be shown.
-    db.prepare("INSERT INTO users (business_id, customer_id, name, phone, password_hash, role) VALUES (?,?,?,?,?,'customer')")
-      .run(b, customers[0], 'مقاولات النيل', '01012345678', hashPassword(DEMO_PASSWORD));
+      // A customer login so the portal can be shown.
+      db.prepare("INSERT INTO users (business_id, customer_id, name, phone, password_hash, role) VALUES (?,?,?,?,?,'customer')")
+        .run(b, customers[0], 'مقاولات النيل', '01012345678', hashPassword(DEMO_PASSWORD));
+    }
 
 
     // One instalment deliberately long overdue, so the cash flow screen has money it refuses to
@@ -210,17 +219,12 @@ function seedDemo(db) {
   })();
 }
 
-/** Wipe everything and put the demo book back. Only ever called in DEMO_MODE. */
-function resetDemo(db) {
-  db.transaction(() => {
-    for (const t of ['journal_lines', 'journal_entries', 'accounts', 'allocations', 'quote_items', 'quotes', 'credit_notes',
-      'recurring_items', 'recurring_invoices', 'payment_allocations', 'return_items', 'returns',
-      'installments', 'sale_items', 'sales', 'purchase_items', 'purchases', 'supplier_payments', 'suppliers', 'payments', 'expenses',
-      'stock_moves', 'stock_levels', 'products', 'customers', 'sessions', 'users', 'warehouses', 'activity', 'businesses']) {
-      try { db.prepare(`DELETE FROM ${t}`).run(); } catch { /* table may not exist in an older schema */ }
-    }
+/** Reset only the shared sample business; registered demo copies must stay isolated. */
+function resetDemo(db, businessId) {
+  return db.transaction(() => {
+    db.prepare('DELETE FROM businesses WHERE id = ?').run(businessId);
+    return seedDemo(db);
   })();
-  return seedDemo(db);
 }
 
-module.exports = { seedDemo, resetDemo, DEMO_EMAIL, DEMO_PASSWORD, DEMO_BUSINESS };
+module.exports = { seedDemo, resetDemo, DEMO_EMAIL, DEMO_PASSWORD, DEMO_BUSINESS, DEMO_ACCOUNT_CAP };
