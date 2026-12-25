@@ -1,7 +1,15 @@
 /* CreditLedger front end: one page, no reloads. Every action is a fetch and a re-render. */
 (() => {
   const app = document.getElementById('app');
-  const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', currency: 'EGP', cache: {}, demoAccountCap: 50 };
+  // The browser's own calendar day. toISOString() is UTC, which in Cairo shows yesterday's date for the
+// first two hours of the morning and would prefill a date input with the wrong day.
+function localDay(offsetDays) {
+  const date = new Date(Date.now() + (offsetDays || 0) * 86400000);
+  function pad(n) { return String(n).padStart(2, '0'); }
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', currency: 'EGP', cache: {}, demoAccountCap: 50 };
 
   const t = (k) => (window.I18N[state.lang] && window.I18N[state.lang][k]) || window.I18N.en[k] || k;
   // Isolated left-to-right so a negative amount reads "-447.86 EGP" everywhere, not sometimes
@@ -317,7 +325,7 @@
     const printed = `<div class="print-head">
       <div><b>${esc(state.user.businessName || '')}</b><br>${esc(state.user.phone || '')}</div>
       <div class="ph-title">${state.lang === 'ar' ? 'كشف حساب' : 'Statement of account'}</div>
-      <div>${esc(c.name)}<br>${esc(c.phone || '')}<br>${state.lang === 'ar' ? 'بتاريخ' : 'as of'} ${new Date().toISOString().slice(0, 10)}</div>
+      <div>${esc(c.name)}<br>${esc(c.phone || '')}<br>${state.lang === 'ar' ? 'بتاريخ' : 'as of'} ${localDay()}</div>
     </div>`;
     return `${printed}<h1>${esc(c.name)}</h1>
       <div class="kpis">
@@ -719,7 +727,7 @@
             <form id="opening-form">
               <label>${t('openingCash')}<input name="cash" type="number" min="0" step="0.01" value="0"></label>
               <label>${t('openingStock')}<input name="stock" type="number" min="0" step="0.01" value="0"></label>
-              <label>${t('date')}<input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+              <label>${t('date')}<input name="date" type="date" value="${localDay()}"></label>
               <button class="primary" type="submit">${t('save')}</button>
             </form></div>`
         : '';
@@ -1208,7 +1216,7 @@
     if (nq) nq.onclick = async () => {
       const { form, lines } = await lineForm({
         id: 'quote-form', title: t('newQuote'), submitKey: 'save',
-        extraFields: `<label>${t('validUntil')}<input name="validUntil" type="date" value="${new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10)}"></label>
+        extraFields: `<label>${t('validUntil')}<input name="validUntil" type="date" value="${localDay(14)}"></label>
           <label>${t('note')}<input name="note"></label>`,
       });
       form.onsubmit = async (ev) => {
@@ -1269,7 +1277,7 @@
         id: 'recurring-form', title: t('newRecurring'), submitKey: 'save',
         extraFields: `<label>${t('name')}<input name="name" placeholder="${t('name')}"></label>
           <label>${t('freq')}<select name="freq"><option value="monthly">${t('fq_monthly')}</option><option value="weekly">${t('fq_weekly')}</option></select></label>
-          <label>${t('nextRun')}<input name="nextRun" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label>${t('nextRun')}<input name="nextRun" type="date" value="${localDay()}"></label>
           <label>${t('months')}<input name="months" type="number" min="1" max="60" value="1"></label>`,
       });
       form.onsubmit = async (ev) => {
@@ -1443,7 +1451,7 @@
   function payPrompt({ customerId }) {
     formSlot(`<form class="card" id="pay-form">
       <label>${t('amount')}<input name="amount" type="number" min="0.01" step="0.01" required></label>
-      <label>${t('date')}<input name="paidAt" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+      <label>${t('date')}<input name="paidAt" type="date" value="${localDay()}"></label>
       <label>${t('method')}<select name="method"><option value="cash">${t('cash')}</option><option value="bank">${t('bank')}</option><option value="wallet">${t('wallet')}</option><option value="cheque">${t('cheque')}</option></select></label>
       <button class="primary" type="submit">${t('save')}</button></form>`);
     const f = document.getElementById('pay-form');
@@ -1533,7 +1541,7 @@
   async function paySupplier(supplierId) {
     formSlot(`<form class="card" id="sup-pay-form">
       <label>${t('amount')}<input name="amount" type="number" min="0.01" step="0.01" required></label>
-      <label>${t('date')}<input name="paidAt" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+      <label>${t('date')}<input name="paidAt" type="date" value="${localDay()}"></label>
       <label>${t('method')}<select name="method"><option value="cash">${t('cash')}</option><option value="bank">${t('bank')}</option><option value="wallet">${t('wallet')}</option><option value="cheque">${t('cheque')}</option></select></label>
       <button class="primary" type="submit">${t('save')}</button></form>`);
     const f = document.getElementById('sup-pay-form');
@@ -1554,7 +1562,7 @@
         <input name="price${i}" type="number" min="0" step="0.01" placeholder="${t('cost')}">
       </div>`).join('')}</div>
       <label>${t('upfront')}<input name="paid" type="number" min="0" step="0.01" value="0"></label>
-      <label>${t('date')}<input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+      <label>${t('date')}<input name="date" type="date" value="${localDay()}"></label>
       <button class="primary" type="submit">${t('save')}</button></form>`);
     const f = document.getElementById('purchase-form');
     f.onsubmit = async (ev) => {
