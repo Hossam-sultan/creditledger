@@ -149,6 +149,29 @@ function seedDemo(db, options = {}) {
     db.prepare('UPDATE stock_levels SET qty = qty + 400 WHERE warehouse_id = ? AND product_id = ?').run(wh, products[0].id);
     db.prepare('INSERT INTO supplier_payments (business_id, supplier_id, amount, paid_at, biz_date) VALUES (?,?,?,?,?)').run(b, supplier, 20000, dayOffset(-20), dayOffset(-20));
 
+    // A second supplier and three more purchases, so the price history has a direction to show:
+    // cement went 180 -> 170 -> 165 -> 172, and steel has two suppliers to compare.
+    const supplier2 = db.prepare('INSERT INTO suppliers (business_id, name, phone) VALUES (?,?,?)').run(b, 'مورد الحديد الحديث', '01122223333').lastInsertRowid;
+    const buy = (supplierId, code, date, lines, paid) => {
+      const total = r2(lines.reduce((sum, l) => sum + l[1] * l[2], 0));
+      const pid = db.prepare('INSERT INTO purchases (business_id, supplier_id, code, total, paid_amount, biz_date) VALUES (?,?,?,?,?,?)')
+        .run(b, supplierId, code, total, paid, date).lastInsertRowid;
+      for (const [idx, qty, price] of lines) {
+        db.prepare('INSERT INTO purchase_items (purchase_id, product_id, warehouse_id, qty, unit_price) VALUES (?,?,?,?,?)').run(pid, products[idx].id, wh, qty, price);
+        db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(qty, products[idx].id);
+        db.prepare('UPDATE stock_levels SET qty = qty + ? WHERE warehouse_id = ? AND product_id = ?').run(qty, wh, products[idx].id);
+        db.prepare('INSERT INTO stock_moves (business_id, product_id, qty, reason, ref_type, ref_id, warehouse_id) VALUES (?,?,?,?,?,?,?)')
+          .run(b, products[idx].id, qty, 'purchase', 'purchase', pid, wh);
+      }
+      return pid;
+    };
+    buy(supplier, 'PO-1002', dayOffset(-35), [[0, 200, 165]], 0);
+    buy(supplier, 'PO-1003', dayOffset(-20), [[0, 150, 172], [1, 100, 92]], 0);
+    buy(supplier2, 'PO-1004', dayOffset(-12), [[3, 80, 405]], 0);
+    buy(supplier2, 'PO-1005', dayOffset(-4), [[3, 60, 412]], 0);
+    buy(supplier2, 'PO-1006', dayOffset(-2), [[0, 50, 168]], 0);
+
+
     // A month of overheads.
     const expense = (category, amount, when, note) => db.prepare('INSERT INTO expenses (business_id, category, amount, paid_at, biz_date, note) VALUES (?,?,?,?,?,?)')
       .run(b, category, amount, when, when, note);
@@ -202,6 +225,15 @@ function seedDemo(db, options = {}) {
       VALUES (?,?,?,'monthly',1,?,?,?)`)
       .run(b, customers[2], 'عقد توريد شهري', dayOffset(0), 'توريد أسمنت شهري', dayOffset(-40)).lastInsertRowid;
     db.prepare('INSERT INTO recurring_items (recurring_id, product_id, qty, unit_price) VALUES (?,?,?,?)').run(template, products[0].id, 20, 400);
+
+    // Targets for this month and the two before it, so the history shows a target against real sales.
+    const periodOf = (dateStr) => dateStr.slice(0, 7);
+    const setTarget = (period, sales, collections) => db.prepare(`INSERT INTO targets (business_id, period, sales_target, collection_target, note)
+      VALUES (?,?,?,?,?) ON CONFLICT (business_id, period) DO UPDATE SET sales_target = excluded.sales_target, collection_target = excluded.collection_target`)
+      .run(b, period, sales, collections, '');
+    setTarget(periodOf(dayOffset(-60)), 300000, 200000);
+    setTarget(periodOf(dayOffset(-30)), 350000, 220000);
+    setTarget(periodOf(dayOffset(0)), 400000, 250000);
 
     // The books: what the shop already had on day one, then every document above.
     gl.ensureChart(db, b);

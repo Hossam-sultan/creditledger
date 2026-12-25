@@ -68,6 +68,8 @@ function createApp(db, opts = {}) {
   app.use('/api', require('./routes/quotes')(ctx));
   app.use('/api', require('./routes/credits')(ctx));
   app.use('/api', require('./routes/recurring')(ctx));
+  app.use('/api', require('./routes/targets')(ctx));
+  app.use('/api', require('./routes/alerts')(ctx));
   app.use('/api', require('./routes/importer')(ctx));
   app.use('/api', require('./routes/demo')(ctx));
   app.use('/api', require('./routes/portal')(ctx));

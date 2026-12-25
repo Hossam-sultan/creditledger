@@ -474,6 +474,81 @@ module.exports = (ctx) => {
     });
   });
 
+
+  /**
+   * Supplier price history: what each supplier charged for each product, when, and which way the
+   * price moved. This is the argument a trader has with a supplier, so the row carries the dates and
+   * the quantities behind every price rather than a single average.
+   */
+  r.get('/reports/supplier-prices', auth.requireAuth, auth.requirePermission('costs'), (req, res) => {
+    const b = req.user.business_id;
+    const lines = db.prepare(`
+      SELECT pi.product_id, p.name, p.name_ar, p.sku, pi.unit_price, pi.qty, pur.biz_date, pur.code,
+        sup.id AS supplier_id, sup.name AS supplier_name
+      FROM purchase_items pi
+      JOIN purchases pur ON pur.id = pi.purchase_id
+      JOIN products p ON p.id = pi.product_id
+      JOIN suppliers sup ON sup.id = pur.supplier_id
+      WHERE pur.business_id = ? AND pur.status = 'active'
+      ORDER BY pur.biz_date ASC, pur.id ASC`).all(b);
+
+    const byProduct = new Map();
+    for (const line of lines) {
+      if (!byProduct.has(line.product_id)) {
+        byProduct.set(line.product_id, { id: line.product_id, name: line.name, nameAr: line.name_ar, sku: line.sku, suppliers: new Map(), purchases: [] });
+      }
+      const product = byProduct.get(line.product_id);
+      product.purchases.push(line);
+      if (!product.suppliers.has(line.supplier_id)) {
+        product.suppliers.set(line.supplier_id, { id: line.supplier_id, name: line.supplier_name, history: [] });
+      }
+      product.suppliers.get(line.supplier_id).history.push({ date: line.biz_date, price: line.unit_price, qty: line.qty, code: line.code });
+    }
+
+    const products = [...byProduct.values()].map((product) => {
+      const suppliers = [...product.suppliers.values()].map((sup) => {
+        const history = sup.history.slice().sort((a, z) => (a.date < z.date ? -1 : 1));
+        const last = history[history.length - 1];
+        const previous = history.length > 1 ? history[history.length - 2] : null;
+        return {
+          id: sup.id, name: sup.name,
+          lastPrice: last.price, lastDate: last.date, lastQty: last.qty, lastCode: last.code,
+          previousPrice: previous ? previous.price : null,
+          previousDate: previous ? previous.date : null,
+          changePct: previous && previous.price > 0 ? round2(((last.price - previous.price) / previous.price) * 100) : null,
+          minPrice: Math.min(...history.map((h) => h.price)),
+          maxPrice: Math.max(...history.map((h) => h.price)),
+          times: history.length,
+          history,
+        };
+      }).sort((a, z) => (a.lastPrice - z.lastPrice) || (a.lastDate < z.lastDate ? 1 : -1));
+
+      const chronological = product.purchases.slice().sort((a, z) => (a.date < z.date ? -1 : 1));
+      const lastAny = chronological[chronological.length - 1];
+      const before = chronological.length > 1 ? chronological[chronological.length - 2] : null;
+      return {
+        id: product.id, name: product.name, nameAr: product.nameAr, sku: product.sku,
+        suppliers,
+        cheapest: suppliers[0] || null,
+        lastPaid: lastAny ? lastAny.unit_price : null,
+        lastPaidDate: lastAny ? lastAny.biz_date : null,
+        lastSupplier: lastAny ? lastAny.supplier_name : null,
+        changePct: before && before.unit_price > 0 ? round2(((lastAny.unit_price - before.unit_price) / before.unit_price) * 100) : null,
+        spread: suppliers.length > 1 ? round2(Math.max(...suppliers.map((s2) => s2.lastPrice)) - Math.min(...suppliers.map((s2) => s2.lastPrice))) : 0,
+      };
+    }).sort((a, z) => (z.spread - a.spread) || a.name.localeCompare(z.name));
+
+    res.json({
+      products,
+      totals: {
+        products: products.length,
+        withSeveralSuppliers: products.filter((p) => p.suppliers.length > 1).length,
+        rising: products.filter((p) => (p.changePct || 0) > 0).length,
+        falling: products.filter((p) => (p.changePct || 0) < 0).length,
+      },
+    });
+  });
+
   r.get('/reports/stock', auth.requireAuth, (req, res) => {
     const b = req.user.business_id;
     const products = db.prepare(`SELECT id, sku, name, name_ar, unit, stock, reorder_level, cost_price, sale_price FROM products

@@ -100,19 +100,20 @@ test('the owner navigation keeps every route behind five shortcuts and two group
     ['#/', 'dashboard'], ['#/sales', 'sales'], ['#/customers', 'customers'], ['#/products', 'products'],
     ['#/quotes', 'quotes'], ['#/recurring', 'recurring'], ['#/credits', 'creditNotes'], ['#/suppliers', 'suppliers'],
     ['#/payments', 'payments'], ['#/cashflow', 'cashflow'], ['#/weekly', 'weekly'], ['#/margin', 'margin'],
-    ['#/customers-value', 'customersValue'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'],
+    ['#/customers-value', 'customersValue'], ['#/supplier-prices', 'supplierPrices'], ['#/targets', 'targets'],
+    ['#/alerts', 'alerts'], ['#/reports', 'reports'], ['#/reminders', 'reminders'], ['#/books', 'books'],
     ['#/latefees', 'lateFees'], ['#/library', 'library'], ['#/diagram', 'diagram'], ['#/settings', 'settings'],
   ];
   const desktopLinks = [...doc.querySelectorAll('.desktop-nav .nav-link')];
   assert.equal(doc.querySelectorAll('.desktop-nav .shortcut').length, 5);
   assert.equal(doc.querySelectorAll('.desktop-nav .nav-group').length, 2);
-  assert.equal(desktopLinks.length, 20);
+  assert.equal(desktopLinks.length, 23);
   for (const [href, key] of expected) {
     assert.equal(desktopLinks.filter((link) => link.getAttribute('href') === href).length, 1, `${href} remains in desktop navigation`);
     assert.equal(desktopLinks.find((link) => link.getAttribute('href') === href).textContent, window.I18N.ar[key], `${key} keeps its Arabic label`);
   }
   const mobileLinks = [...doc.querySelectorAll('#mobile-nav .nav-link')];
-  assert.equal(mobileLinks.length, 20);
+  assert.equal(mobileLinks.length, 23);
   assert.equal(doc.querySelectorAll('#mobile-nav .drawer-group').length, 2);
   const open = doc.getElementById('nav-open');
   const drawer = doc.getElementById('mobile-nav');

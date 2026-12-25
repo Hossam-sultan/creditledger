@@ -138,6 +138,20 @@ in production.
 | Customers value | a customer who paid at the counter carries no credit cost | contribution equals gross margin, verdict good |
 | Customers value | a sale below cost makes the customer a loss | gross -400, discount 1200, contribution negative, verdict loss |
 | Customers value | raising the cost of money raises the cost of credit | 18% to 36% doubles it |
+| Supplier prices | each supplier keeps its own history and its own last price | Delta 170 after 180, change -5.56% |
+| Supplier prices | the cheapest supplier and the gap between them are on the product row | cheapest 165, spread 5 |
+| Supplier prices | one purchase is not a trend | changePct null, spread 0 |
+| Targets | a month with no target says so | hasTarget false, percentages null |
+| Targets | the current month reports progress and the pace needed | 33.33%, projection and per-day figures match by hand |
+| Targets | setting the same month replaces rather than adds | one row per month |
+| Targets | a finished month reports its own figures without a pace | daysLeft 0, per-day 0 |
+| Targets | the history walks back month by month, oldest first | three periods, this month last |
+| Targets | a negative target is refused | 400 target_invalid |
+| Alerts | a clean book has no alerts | no rows beyond stock notices |
+| Alerts | stock below reorder is medium, out of stock is urgent | low_stock then out_of_stock |
+| Alerts | a customer over his limit is urgent, with the amount over | amount 500, link to the customer |
+| Alerts | an instalment over 30 days late is urgent | overdue_30 with the days |
+| Alerts | the list is ordered by urgency | high before medium before low |
 
 ## What is not covered yet
 

@@ -72,3 +72,24 @@ test('repo language: test names are English', () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+test('language: the two dictionaries carry exactly the same keys', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+  const window = {};
+  new Function('window', source)(window);
+  const ar = Object.keys(window.I18N.ar).sort();
+  const en = Object.keys(window.I18N.en).sort();
+  const missingInEn = ar.filter((k) => !en.includes(k));
+  const missingInAr = en.filter((k) => !ar.includes(k));
+  assert.deepEqual(missingInEn, [], 'keys the English side is missing');
+  assert.deepEqual(missingInAr, [], 'keys the Arabic side is missing');
+});
+
+test('language: no English dictionary value is Arabic text', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+  const window = {};
+  new Function('window', source)(window);
+  const arabic = /[\u0600-\u06FF]/;
+  const wrong = Object.entries(window.I18N.en).filter(([, v]) => typeof v === 'string' && arabic.test(v)).map(([k]) => k);
+  assert.deepEqual(wrong, [], 'an English label that is really Arabic');
+});
