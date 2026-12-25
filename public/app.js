@@ -1,7 +1,26 @@
 /* CreditLedger front end: one page, no reloads. Every action is a fetch and a re-render. */
 (() => {
   const app = document.getElementById('app');
-  // The browser's own calendar day. toISOString() is UTC, which in Cairo shows yesterday's date for the
+  // Human-facing dates read dd/mm/yyyy in both languages. Stored values, the API and the CSV stay ISO so
+// accounting software imports them unchanged; only what a person reads is reformatted here.
+function fmtDate(value) {
+  if (!value) return '';
+  const text = String(value).trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (iso) return iso[3] + '/' + iso[2] + '/' + iso[1];
+  const date = new Date(text);
+  if (isNaN(date.getTime())) return text;
+  function pad(n) { return String(n).padStart(2, '0'); }
+  return pad(date.getDate()) + '/' + pad(date.getMonth() + 1) + '/' + date.getFullYear();
+}
+
+// A table cell that holds a date is shown as a date, wherever the column came from.
+function formatCell(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(value.trim())) return fmtDate(value);
+  return value;
+}
+
+// The browser's own calendar day. toISOString() is UTC, which in Cairo shows yesterday's date for the
 // first two hours of the morning and would prefill a date input with the wrong day.
 function localDay(offsetDays) {
   const date = new Date(Date.now() + (offsetDays || 0) * 86400000);
@@ -109,7 +128,7 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
   function table(columns, rows) {
     if (!rows.length) return `<p class="empty">${t('empty')}</p>`;
     return `<div class="table-scroll"><table><thead><tr>${columns.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>
-      ${rows.map((r) => `<tr>${columns.map((c) => `<td>${c.html ? c.html(r) : esc(c.get ? c.get(r) : r[c.key])}</td>`).join('')}</tr>`).join('')}
+      ${rows.map((r) => `<tr>${columns.map((c) => `<td>${c.html ? c.html(r) : esc(formatCell(c.get ? c.get(r) : r[c.key]))}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>`;
   }
 
@@ -325,7 +344,7 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
     const printed = `<div class="print-head">
       <div><b>${esc(state.user.businessName || '')}</b><br>${esc(state.user.phone || '')}</div>
       <div class="ph-title">${state.lang === 'ar' ? 'كشف حساب' : 'Statement of account'}</div>
-      <div>${esc(c.name)}<br>${esc(c.phone || '')}<br>${state.lang === 'ar' ? 'بتاريخ' : 'as of'} ${localDay()}</div>
+      <div>${esc(c.name)}<br>${esc(c.phone || '')}<br>${state.lang === 'ar' ? 'بتاريخ' : 'as of'} ${fmtDate(localDay())}</div>
     </div>`;
     return `${printed}<h1>${esc(c.name)}</h1>
       <div class="kpis">
@@ -387,7 +406,7 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
     const d = await api('GET', `/api/sales/${id}`);
     const s = d.sale;
     return `<h1>${esc(s.code)} — ${money(s.total)}</h1>
-      <p class="lede">${t('customer')}: ${esc(s.customer_name || '')} · ${s.biz_date} · ${esc(s.status)}${s.note ? ' · ' + esc(s.note) : ''}</p>
+      <p class="lede">${t('customer')}: ${esc(s.customer_name || '')} · ${fmtDate(s.biz_date)} · ${esc(s.status)}${s.note ? ' · ' + esc(s.note) : ''}</p>
       <div class="kpis">
         <div class="kpi"><b>${money(d.totals.collected + d.totals.paidUpfront)}</b><span>${t('collected')}</span></div>
         <div class="kpi"><b>${money(d.totals.owed)}</b><span>${t('remaining')}</span></div>
@@ -415,10 +434,10 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
     return `<div class="print-head">
         <div><b>${esc(b.businessName || '')}</b><br>${esc(b.phone || '')}</div>
         <div class="ph-title">${state.lang === 'ar' ? 'فاتورة' : 'Invoice'} ${esc(s.code)}</div>
-        <div>${esc(s.customer_name || '')}<br>${esc(s.customer_phone || '')}<br>${s.biz_date}</div>
+        <div>${esc(s.customer_name || '')}<br>${esc(s.customer_phone || '')}<br>${fmtDate(s.biz_date)}</div>
       </div>
       <h1 class="no-print">${state.lang === 'ar' ? 'فاتورة' : 'Invoice'} ${esc(s.code)}</h1>
-      <p class="lede no-print">${esc(s.customer_name || '')} · ${s.biz_date} · ${esc(s.status)}</p>
+      <p class="lede no-print">${esc(s.customer_name || '')} · ${fmtDate(s.biz_date)} · ${esc(s.status)}</p>
       <div class="card">
         ${table([
           { label: t('product'), get: (r) => (state.lang === 'ar' && r.name_ar ? r.name_ar : r.name) },
@@ -715,7 +734,7 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
     const canSet = state.user && ['owner', 'manager'].includes(state.user.role);
     const openingCard = opening.posted
       ? `<div class="card"><h2>${t('openingBalances')}</h2>
-          <p class="note">${t('openingPosted')} · ${esc(opening.date || '')}</p>
+          <p class="note">${t('openingPosted')} · ${esc(fmtDate(opening.date))}</p>
           <table class="totals">
             <tr><td>${t('openingCash')}</td><td>${money(opening.cash)}</td></tr>
             <tr><td>${t('openingStock')}</td><td>${money(opening.stock)}</td></tr>
@@ -832,7 +851,7 @@ const state = { user: null, lang: localStorage.getItem('cl-lang') || 'ar', curre
     const q = await api('GET', `/api/quotes/${id}`);
     const canConvert = ['draft', 'sent', 'accepted'].includes(q.status);
     return `<h1>${esc(q.code)} · ${esc(q.customer_name)}</h1>
-      <p class="lede">${t('validUntil')} ${esc(q.valid_until)} · ${t('status')} ${t('qst_' + q.status)}</p>
+      <p class="lede">${t('validUntil')} ${esc(fmtDate(q.valid_until))} · ${t('status')} ${t('qst_' + q.status)}</p>
       <div class="card"><h2>${t('lines')}</h2>
         ${table([
           { label: t('product'), get: (r) => r.name_ar || r.name },
